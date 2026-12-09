@@ -2,7 +2,8 @@
 //! Translation of raw Claude Code hook payloads into board actions.
 //!
 //! `UserPromptSubmit`, `PostToolUse` and `Stop` hooks can pipe their stdin
-//! straight to `POST /api/hooks/claude-code`. Payloads are mapped as follows:
+//! straight to `POST /api/hooks/{agent}` (e.g. `/api/hooks/claude-code`); the
+//! path segment names the agent recorded on the cards. Payloads are mapped as follows:
 //!
 //! * `UserPromptSubmit`: the prompt becomes an in-progress card, so every
 //!   request the user makes is visible even when the agent keeps no todo list.
@@ -20,9 +21,6 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::model::{NewTask, Status, TaskPatch};
-
-/// Agent name recorded on cards created from Claude Code hooks.
-pub const AGENT: &str = "claude-code";
 
 /// Maximum characters of a tool summary kept on the timeline.
 const SUMMARY_LIMIT: usize = 200;
@@ -68,29 +66,34 @@ pub enum HookAction {
         /// Changes to apply.
         patch: TaskPatch,
     },
-    /// Append a `tool` event to every in-progress card of the session.
+    /// Append a `tool` event to every in-progress card of the agent's session.
     Activity {
+        /// Agent whose cards receive the event.
+        agent: String,
         /// Session whose in-progress cards receive the event.
         session_id: String,
         /// One-line summary.
         message: String,
     },
-    /// Move the session's in-progress prompt cards to done.
+    /// Move the agent's in-progress prompt cards of the session to done.
     FinishPrompts {
+        /// Agent whose prompt cards are finished.
+        agent: String,
         /// Session whose prompt cards are finished.
         session_id: String,
     },
 }
 
-/// Key prefix shared by all prompt cards of a session.
+/// Key prefix shared by all prompt cards of an agent's session.
 #[must_use]
-pub fn prompt_key_prefix(session_id: &str) -> String {
-    format!("{AGENT}:{session_id}:prompt:")
+pub fn prompt_key_prefix(agent: &str, session_id: &str) -> String {
+    format!("{agent}:{session_id}:prompt:")
 }
 
-/// Maps a hook payload to the board actions it implies. Unknown payloads map to nothing.
+/// Maps a hook payload sent on behalf of `agent` to the board actions it implies.
+/// Unknown payloads map to nothing.
 #[must_use]
-pub fn actions(payload: &HookPayload) -> Vec<HookAction> {
+pub fn actions(agent: &str, payload: &HookPayload) -> Vec<HookAction> {
     let session = payload.session_id.clone().unwrap_or_else(|| "unknown".to_owned());
     let project = payload
         .cwd
@@ -98,7 +101,7 @@ pub fn actions(payload: &HookPayload) -> Vec<HookAction> {
         .and_then(|cwd| Path::new(cwd).file_name())
         .map(|name| name.to_string_lossy().into_owned());
     let base =
-        NewTask { agent: Some(AGENT.to_owned()), session_id: Some(session.clone()), project, ..NewTask::default() };
+        NewTask { agent: Some(agent.to_owned()), session_id: Some(session.clone()), project, ..NewTask::default() };
 
     match payload.hook_event_name.as_deref() {
         Some("UserPromptSubmit") => {
@@ -110,11 +113,13 @@ pub fn actions(payload: &HookPayload) -> Vec<HookAction> {
                 title: truncate(first_line, TITLE_LIMIT),
                 description: Some(prompt.to_owned()),
                 status: Some(Status::InProgress),
-                external_key: Some(format!("{}{prompt}", prompt_key_prefix(&session))),
+                external_key: Some(format!("{}{prompt}", prompt_key_prefix(agent, &session))),
                 ..base
             })];
         }
-        Some("Stop" | "SessionEnd") => return vec![HookAction::FinishPrompts { session_id: session }],
+        Some("Stop" | "SessionEnd") => {
+            return vec![HookAction::FinishPrompts { agent: agent.to_owned(), session_id: session }];
+        }
         Some("PostToolUse") | None => {}
         Some(_) => return Vec::new(),
     }
@@ -132,7 +137,7 @@ pub fn actions(payload: &HookPayload) -> Vec<HookAction> {
                 Some(HookAction::Upsert(NewTask {
                     title: content.to_owned(),
                     status: todo["status"].as_str().and_then(|s| s.parse().ok()),
-                    external_key: Some(format!("{AGENT}:{session}:todo:{content}")),
+                    external_key: Some(format!("{agent}:{session}:todo:{content}")),
                     ..base.clone()
                 }))
             })
@@ -142,8 +147,8 @@ pub fn actions(payload: &HookPayload) -> Vec<HookAction> {
                 return Vec::new();
             };
             let key = match created_task_id(&payload.tool_response) {
-                Some(id) => format!("{AGENT}:{session}:task:{id}"),
-                None => format!("{AGENT}:{session}:todo:{subject}"),
+                Some(id) => format!("{agent}:{session}:task:{id}"),
+                None => format!("{agent}:{session}:todo:{subject}"),
             };
             vec![HookAction::Upsert(NewTask {
                 title: subject.to_owned(),
@@ -166,10 +171,12 @@ pub fn actions(payload: &HookPayload) -> Vec<HookAction> {
             if patch == TaskPatch::default() {
                 return Vec::new();
             }
-            vec![HookAction::Patch { key: format!("{AGENT}:{session}:task:{id}"), patch }]
+            vec![HookAction::Patch { key: format!("{agent}:{session}:task:{id}"), patch }]
         }
         Some("TaskList" | "TaskGet") | None => Vec::new(),
-        Some(tool) => vec![HookAction::Activity { session_id: session, message: summarize(tool, input) }],
+        Some(tool) => {
+            vec![HookAction::Activity { agent: agent.to_owned(), session_id: session, message: summarize(tool, input) }]
+        }
     }
 }
 
@@ -216,6 +223,9 @@ mod tests {
 
     use super::*;
 
+    /// Agent name used by the Claude Code hook URL.
+    const AGENT: &str = "claude-code";
+
     fn payload(value: Value) -> HookPayload {
         serde_json::from_value(value).unwrap()
     }
@@ -233,7 +243,7 @@ mod tests {
                 {"content": "  ", "status": "pending"}
             ]}
         }));
-        let actions = actions(&p);
+        let actions = actions(AGENT, &p);
         assert_eq!(actions.len(), 2);
         let HookAction::Upsert(first) = &actions[0] else { panic!("expected upsert") };
         assert_eq!(first.title, "Write parser");
@@ -255,8 +265,8 @@ mod tests {
             "tool_name": "TaskUpdate",
             "tool_input": {"taskId": "7", "status": "in_progress"}
         }));
-        let created = actions(&created);
-        let updated = actions(&updated);
+        let created = actions(AGENT, &created);
+        let updated = actions(AGENT, &updated);
         let [HookAction::Upsert(new)] = created.as_slice() else { panic!("expected upsert") };
         let [HookAction::Patch { key, patch }] = updated.as_slice() else { panic!("expected patch") };
         assert_eq!(new.external_key.as_deref(), Some(key.as_str()));
@@ -278,7 +288,10 @@ mod tests {
             "tool_name": "Bash",
             "tool_input": {"command": "cargo test\necho second line"}
         }));
-        assert_eq!(actions(&p), [HookAction::Activity { session_id: "s1".into(), message: "Bash: cargo test".into() }]);
+        assert_eq!(
+            actions(AGENT, &p),
+            [HookAction::Activity { agent: AGENT.into(), session_id: "s1".into(), message: "Bash: cargo test".into() }]
+        );
     }
 
     #[test]
@@ -289,18 +302,36 @@ mod tests {
             "hook_event_name": "UserPromptSubmit",
             "prompt": "\n  describe what does this code do\nand be brief"
         }));
-        let actions = actions(&p);
+        let actions = actions(AGENT, &p);
         let [HookAction::Upsert(task)] = actions.as_slice() else { panic!("expected upsert") };
         assert_eq!(task.title, "describe what does this code do");
         assert_eq!(task.status, Some(Status::InProgress));
-        assert!(task.external_key.as_deref().unwrap().starts_with(&prompt_key_prefix("s1")));
+        assert!(task.external_key.as_deref().unwrap().starts_with(&prompt_key_prefix(AGENT, "s1")));
     }
 
     #[test]
     fn stop_finishes_prompts_and_other_events_are_ignored() {
         let stop = payload(json!({"hook_event_name": "Stop", "session_id": "s1"}));
-        assert_eq!(actions(&stop), [HookAction::FinishPrompts { session_id: "s1".into() }]);
+        assert_eq!(actions(AGENT, &stop), [HookAction::FinishPrompts { agent: AGENT.into(), session_id: "s1".into() }]);
         let other = payload(json!({"hook_event_name": "Notification", "session_id": "s1"}));
-        assert_eq!(actions(&other), []);
+        assert_eq!(actions(AGENT, &other), []);
+    }
+
+    #[test]
+    fn agent_name_scopes_cards_and_keys() {
+        let p = payload(json!({
+            "session_id": "s1",
+            "hook_event_name": "UserPromptSubmit",
+            "prompt": "fix the build"
+        }));
+        let actions = actions("plank", &p);
+        let [HookAction::Upsert(task)] = actions.as_slice() else { panic!("expected upsert") };
+        assert_eq!(task.agent.as_deref(), Some("plank"));
+        assert_eq!(task.external_key.as_deref(), Some("plank:s1:prompt:fix the build"));
+        let stop = payload(json!({"hook_event_name": "Stop", "session_id": "s1"}));
+        assert_eq!(
+            super::actions("agy", &stop),
+            [HookAction::FinishPrompts { agent: "agy".into(), session_id: "s1".into() }]
+        );
     }
 }

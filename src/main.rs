@@ -3,7 +3,7 @@
 //!
 //! Tasks live in three columns (TO-DO, IN-PROGRESS, DONE). Agents create and
 //! move them through the JSON API under `/api`, or by forwarding raw Claude Code
-//! hook payloads to `/api/hooks/claude-code`. The board is served at `/`, and
+//! hook payloads to `/api/hooks/{agent}`. The board is served at `/`, and
 //! every task has a detail dashboard at `/tasks/{id}`.
 
 mod api;

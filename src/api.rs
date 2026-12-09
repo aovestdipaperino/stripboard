@@ -80,7 +80,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/tasks/delete", post(delete_tasks))
         .route("/api/tasks/{id}", get(get_task).patch(update_task).delete(delete_task))
         .route("/api/tasks/{id}/events", post(add_event))
-        .route("/api/hooks/claude-code", post(claude_code_hook))
+        .route("/api/hooks/{agent}", post(agent_hook))
         .route("/api/stream", get(stream))
         .with_state(state)
 }
@@ -203,14 +203,24 @@ async fn add_event(
     Ok((StatusCode::CREATED, Json(event)))
 }
 
-/// Accepts a raw Claude Code hook payload (the hook's stdin) and applies it.
-async fn claude_code_hook(
+/// Maximum length of the agent name taken from the hook URL.
+const AGENT_NAME_LIMIT: usize = 64;
+
+/// Accepts a raw Claude Code-style hook payload (the hook's stdin) sent on behalf
+/// of the agent named in the path, e.g. `/api/hooks/claude-code`, and applies it.
+async fn agent_hook(
     State(state): State<AppState>,
+    Path(agent): Path<String>,
     JsonBody(payload): JsonBody<HookPayload>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let actions = hooks::actions(&payload);
+    let agent = agent.trim().to_owned();
+    if agent.is_empty() || agent.chars().count() > AGENT_NAME_LIMIT {
+        return Err(ApiError::BadRequest(format!("agent name must be 1 to {AGENT_NAME_LIMIT} characters")));
+    }
+    let actions = hooks::actions(&agent, &payload);
     let applied = if actions.is_empty() { 0 } else { state.run(move |s| apply_hook_actions(s, actions)).await? };
     tracing::info!(
+        agent = agent.as_str(),
         event = payload.hook_event_name.as_deref().unwrap_or("-"),
         tool = payload.tool_name.as_deref().unwrap_or("-"),
         session = payload.session_id.as_deref().unwrap_or("-"),
@@ -237,9 +247,10 @@ fn apply_hook_actions(store: &Store, actions: Vec<HookAction>) -> anyhow::Result
                     applied += 1;
                 }
             }
-            HookAction::Activity { session_id, message } => {
+            HookAction::Activity { agent, session_id, message } => {
                 let filter = TaskFilter {
                     status: Some(Status::InProgress),
+                    agent: Some(agent),
                     session_id: Some(session_id),
                     ..TaskFilter::default()
                 };
@@ -249,17 +260,18 @@ fn apply_hook_actions(store: &Store, actions: Vec<HookAction>) -> anyhow::Result
                     applied += 1;
                 }
             }
-            HookAction::FinishPrompts { session_id } => {
-                let prefix = hooks::prompt_key_prefix(&session_id);
-                let filter = TaskFilter {
-                    status: Some(Status::InProgress),
-                    session_id: Some(session_id),
-                    ..TaskFilter::default()
-                };
+            HookAction::FinishPrompts { agent, session_id } => {
+                let prefix = hooks::prompt_key_prefix(&agent, &session_id);
                 let patch = TaskPatch {
                     status: Some(Status::Done),
-                    note: Some("Claude finished responding".to_owned()),
+                    note: Some(format!("{agent} finished responding")),
                     ..TaskPatch::default()
+                };
+                let filter = TaskFilter {
+                    status: Some(Status::InProgress),
+                    agent: Some(agent),
+                    session_id: Some(session_id),
+                    ..TaskFilter::default()
                 };
                 for task in store.list(&filter)? {
                     if task.external_key.as_deref().is_some_and(|k| k.starts_with(&prefix)) {
@@ -358,6 +370,28 @@ mod tests {
         assert_eq!(detail["status"], "done");
         let messages: Vec<_> = detail["events"].as_array().unwrap().iter().map(|e| e["message"].clone()).collect();
         assert!(messages.contains(&json!("Read: src/main.rs")));
+    }
+
+    #[tokio::test]
+    async fn hook_path_names_the_agent_and_isolates_sessions() {
+        let app = app();
+        let prompt = json!({"session_id": "unknown", "hook_event_name": "UserPromptSubmit", "prompt": "same text"});
+        call(&app, "POST", "/api/hooks/plank", Some(prompt.clone())).await;
+        call(&app, "POST", "/api/hooks/agy", Some(prompt)).await;
+        let (_, body) =
+            call(&app, "POST", "/api/hooks/plank", Some(json!({"session_id": "unknown", "hook_event_name": "Stop"})))
+                .await;
+        assert_eq!(body["applied"], 1);
+
+        let (_, plank) = call(&app, "GET", "/api/tasks?agent=plank", None).await;
+        let (_, agy) = call(&app, "GET", "/api/tasks?agent=agy", None).await;
+        assert_eq!(plank[0]["status"], "done");
+        assert_eq!(agy[0]["status"], "in_progress");
+
+        let (code, _) =
+            call(&app, "POST", &format!("/api/hooks/{}", "a".repeat(65)), Some(json!({"hook_event_name": "Stop"})))
+                .await;
+        assert_eq!(code, StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]

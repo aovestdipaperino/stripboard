@@ -48,7 +48,7 @@ when the board sits behind a proxy or is shared over the network.
 | `DELETE` | `/api/tasks/{id}`        | Delete the task and its timeline                                      |
 | `POST`   | `/api/tasks/delete`      | Delete several tasks: `{"ids": [1, 2]}` → `{"deleted": n}`            |
 | `POST`   | `/api/tasks/{id}/events` | Append `{message, kind?}` to the timeline                             |
-| `POST`   | `/api/hooks/claude-code` | Takes a raw Claude Code hook payload                                  |
+| `POST`   | `/api/hooks/{agent}`     | Takes a raw Claude Code-style hook payload; `{agent}` labels the cards |
 | `GET`    | `/api/stream`            | SSE stream that emits `changed` on every mutation                     |
 
 The status field accepts `todo`, `in_progress`, and `done`, plus lenient synonyms
@@ -81,6 +81,12 @@ asynchronously with a 2 s timeout and ignore failures, so they never block the a
 **Skill (deliberate tracking).** Copy `integrations/claude-code/skills/stripboard` to
 `~/.claude/skills/`. It teaches the agent the API and when to create, move, and
 annotate tasks, and to share each task's dashboard link.
+
+**Other agents with Claude Code-style hooks.** The last segment of the hook URL is the
+agent name recorded on the cards, so an agent whose hooks send the same payload shape
+can post to `/api/hooks/plank`, `/api/hooks/agy`, and so on. Prompt cards, activity,
+and the Stop transition are scoped to that agent, so two agents never move each
+other's cards even when they report the same session id.
 
 Other agents (Codex, Cursor, scripts, CI) can use the same `curl` calls. The API
 needs nothing specific to Claude Code.
