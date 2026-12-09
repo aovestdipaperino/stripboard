@@ -1,0 +1,811 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T14:01:22+00:00",
+  "title": "Design System: Stripboard",
+  "extensions": {
+    "colorMeta": {
+      "board": {
+        "role": "neutral",
+        "displayName": "Slate Board",
+        "canonical": "#2b3238",
+        "oklch": "oklch(31.3% 0.014 244)",
+        "tonalRamp": [
+          "#090c0e",
+          "#202528",
+          "#3b4045",
+          "#585f65",
+          "#777e85",
+          "#999fa5",
+          "#bfc5ca",
+          "#ebeff3"
+        ]
+      },
+      "board-deep": {
+        "role": "neutral",
+        "displayName": "Deep Slate",
+        "canonical": "#232a2f",
+        "oklch": "oklch(28.0% 0.014 239)",
+        "tonalRamp": [
+          "#090c0e",
+          "#202528",
+          "#3b4145",
+          "#585f64",
+          "#777e84",
+          "#989fa5",
+          "#bfc5c9",
+          "#ebeff2"
+        ]
+      },
+      "bay": {
+        "role": "neutral",
+        "displayName": "Bay Slate",
+        "canonical": "#323a41",
+        "oklch": "oklch(34.4% 0.016 245)",
+        "tonalRamp": [
+          "#080c0e",
+          "#202529",
+          "#3a4146",
+          "#575f66",
+          "#767e86",
+          "#989fa6",
+          "#bfc5cb",
+          "#eaeff4"
+        ]
+      },
+      "bay-rule": {
+        "role": "neutral",
+        "displayName": "Bay Rule",
+        "canonical": "#3d464e",
+        "oklch": "oklch(38.9% 0.018 245)",
+        "tonalRamp": [
+          "#080c0f",
+          "#202529",
+          "#3a4147",
+          "#565f66",
+          "#757f87",
+          "#97a0a7",
+          "#bec5cb",
+          "#eaeff4"
+        ]
+      },
+      "board-ink": {
+        "role": "neutral",
+        "displayName": "Board Ink",
+        "canonical": "#e8e6df",
+        "oklch": "oklch(92.5% 0.010 94)",
+        "tonalRamp": [
+          "#0c0b09",
+          "#252421",
+          "#41403b",
+          "#5f5e58",
+          "#7f7d77",
+          "#a09e99",
+          "#c5c4c0",
+          "#efeeeb"
+        ]
+      },
+      "board-muted": {
+        "role": "neutral",
+        "displayName": "Board Muted",
+        "canonical": "#a3acb3",
+        "oklch": "oklch(73.9% 0.014 241)",
+        "tonalRamp": [
+          "#090c0e",
+          "#202528",
+          "#3b4145",
+          "#575f64",
+          "#767e85",
+          "#989fa5",
+          "#bfc5ca",
+          "#eaeff3"
+        ]
+      },
+      "control-rule": {
+        "role": "neutral",
+        "displayName": "Control Rule",
+        "canonical": "#4a545c",
+        "oklch": "oklch(44.0% 0.018 242)",
+        "tonalRamp": [
+          "#080c0f",
+          "#1f2529",
+          "#394147",
+          "#565f66",
+          "#757f87",
+          "#97a0a7",
+          "#bec5cb",
+          "#e9eff4"
+        ]
+      },
+      "stock": {
+        "role": "neutral",
+        "displayName": "Strip Stock",
+        "canonical": "#f4f1e8",
+        "oklch": "oklch(95.8% 0.012 92)",
+        "tonalRamp": [
+          "#0c0b08",
+          "#252420",
+          "#41403a",
+          "#605d57",
+          "#807d76",
+          "#a19e98",
+          "#c6c4be",
+          "#f0eeea"
+        ]
+      },
+      "stock-done": {
+        "role": "neutral",
+        "displayName": "Handed-off Stock",
+        "canonical": "#dcd8cd",
+        "oklch": "oklch(88.2% 0.016 90)",
+        "tonalRamp": [
+          "#0c0b08",
+          "#26241f",
+          "#424039",
+          "#615d55",
+          "#807d74",
+          "#a19e96",
+          "#c6c4bd",
+          "#f0eee9"
+        ]
+      },
+      "stock-rule": {
+        "role": "neutral",
+        "displayName": "Field Rule",
+        "canonical": "#d3cdbd",
+        "oklch": "oklch(84.9% 0.023 90)",
+        "tonalRamp": [
+          "#0d0b06",
+          "#27241c",
+          "#433f35",
+          "#625d51",
+          "#827d6f",
+          "#a39e92",
+          "#c8c4b9",
+          "#f1eee6"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Strip Ink",
+        "canonical": "#1d2226",
+        "oklch": "oklch(24.9% 0.011 242)",
+        "tonalRamp": [
+          "#090b0d",
+          "#212427",
+          "#3c4044",
+          "#595e63",
+          "#787e83",
+          "#9a9fa3",
+          "#c0c5c8",
+          "#eceff2"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Strip Muted",
+        "canonical": "#5c6166",
+        "oklch": "oklch(49.0% 0.010 248)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#222427",
+          "#3d4044",
+          "#5a5e63",
+          "#797e83",
+          "#9a9fa3",
+          "#c1c4c8",
+          "#eceff2"
+        ]
+      },
+      "ink-done": {
+        "role": "neutral",
+        "displayName": "Done Ink",
+        "canonical": "#4a4f54",
+        "oklch": "oklch(42.5% 0.011 248)",
+        "tonalRamp": [
+          "#090b0d",
+          "#222427",
+          "#3c4044",
+          "#595e63",
+          "#797e83",
+          "#9a9fa4",
+          "#c1c5c8",
+          "#eceff2"
+        ]
+      },
+      "active": {
+        "role": "primary",
+        "displayName": "Controller Amber",
+        "canonical": "#e3b23c",
+        "oklch": "oklch(78.8% 0.141 85)",
+        "tonalRamp": [
+          "#180600",
+          "#371e00",
+          "#593900",
+          "#7e5500",
+          "#a17500",
+          "#bf9841",
+          "#e0c07d",
+          "#ffecba"
+        ]
+      },
+      "active-ink": {
+        "role": "primary",
+        "displayName": "Amber Ink",
+        "canonical": "#7a5508",
+        "oklch": "oklch(47.7% 0.096 78)",
+        "tonalRamp": [
+          "#160800",
+          "#341f00",
+          "#553a04",
+          "#785719",
+          "#9b7639",
+          "#b99966",
+          "#dbc096",
+          "#ffebcc"
+        ]
+      },
+      "live": {
+        "role": "tertiary",
+        "displayName": "Live Green",
+        "canonical": "#8fd1ad",
+        "oklch": "oklch(80.6% 0.084 160)",
+        "tonalRamp": [
+          "#001005",
+          "#052c1b",
+          "#1b4a34",
+          "#316b4e",
+          "#508c6d",
+          "#79ac90",
+          "#a6d0b8",
+          "#d8f8e5"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Scrub Red",
+        "canonical": "#c4453c",
+        "oklch": "oklch(56.6% 0.164 28)",
+        "tonalRamp": [
+          "#240000",
+          "#4a0203",
+          "#741915",
+          "#a1302a",
+          "#c95147",
+          "#e57c70",
+          "#ffa99e",
+          "#ffdbd1"
+        ]
+      },
+      "danger-ink": {
+        "role": "tertiary",
+        "displayName": "Scrub Red Ink",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#111111",
+          "#262626",
+          "#3b3b3b",
+          "#555555",
+          "#777777",
+          "#9a9a9a",
+          "#c6c6c6",
+          "#ffffff"
+        ]
+      },
+      "focus": {
+        "role": "tertiary",
+        "displayName": "Focus Blue",
+        "canonical": "#9cc3ff",
+        "oklch": "oklch(81.1% 0.095 259)",
+        "tonalRamp": [
+          "#020a1e",
+          "#112441",
+          "#274066",
+          "#3f5e8e",
+          "#5c7eb3",
+          "#81a0cf",
+          "#acc6ed",
+          "#dcf0ff"
+        ]
+      },
+      "tint-none": {
+        "role": "secondary",
+        "displayName": "Unassigned Grey",
+        "canonical": "#e2e4e6",
+        "oklch": "oklch(91.8% 0.003 248)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#232425",
+          "#3f4041",
+          "#5c5e5f",
+          "#7c7d7f",
+          "#9d9ea0",
+          "#c3c4c5",
+          "#edeeef"
+        ]
+      },
+      "tint-none-ink": {
+        "role": "secondary",
+        "displayName": "Unassigned Grey Ink",
+        "canonical": "#3d4449",
+        "oklch": "oklch(38.2% 0.013 239)",
+        "tonalRamp": [
+          "#090c0d",
+          "#212527",
+          "#3b4144",
+          "#585f63",
+          "#777e84",
+          "#999fa4",
+          "#bfc5c9",
+          "#ebeff2"
+        ]
+      },
+      "tint-blue": {
+        "role": "secondary",
+        "displayName": "Strip Blue",
+        "canonical": "#9dbff0",
+        "oklch": "oklch(90.1% 0.037 256)",
+        "tonalRamp": [
+          "#070b13",
+          "#1d252f",
+          "#36414f",
+          "#515f71",
+          "#707f92",
+          "#93a0b1",
+          "#bac5d4",
+          "#e7effb"
+        ]
+      },
+      "tint-blue-ink": {
+        "role": "secondary",
+        "displayName": "Strip Blue Ink",
+        "canonical": "#153d73",
+        "oklch": "oklch(43.1% 0.118 257)",
+        "tonalRamp": [
+          "#000a23",
+          "#082347",
+          "#1d406f",
+          "#335e99",
+          "#507ebf",
+          "#78a0d9",
+          "#a4c7f6",
+          "#d6f1ff"
+        ]
+      },
+      "tint-pink": {
+        "role": "secondary",
+        "displayName": "Strip Pink",
+        "canonical": "#f0a6b8",
+        "oklch": "oklch(89.9% 0.041 1)",
+        "tonalRamp": [
+          "#12080b",
+          "#2f1f23",
+          "#4e393f",
+          "#70555c",
+          "#92747c",
+          "#b1969d",
+          "#d4bdc3",
+          "#fbe9ee"
+        ]
+      },
+      "tint-pink-ink": {
+        "role": "secondary",
+        "displayName": "Strip Pink Ink",
+        "canonical": "#6e1f36",
+        "oklch": "oklch(44.9% 0.128 6)",
+        "tonalRamp": [
+          "#1e0007",
+          "#420e1e",
+          "#692538",
+          "#923d53",
+          "#b85b72",
+          "#d58394",
+          "#f4aebc",
+          "#ffdee8"
+        ]
+      },
+      "tint-green": {
+        "role": "secondary",
+        "displayName": "Strip Green",
+        "canonical": "#9fd8ae",
+        "oklch": "oklch(92.0% 0.037 153)",
+        "tonalRamp": [
+          "#060d08",
+          "#1c271f",
+          "#354439",
+          "#506355",
+          "#6e8473",
+          "#91a496",
+          "#b9c9bd",
+          "#e6f2e9"
+        ]
+      },
+      "tint-green-ink": {
+        "role": "secondary",
+        "displayName": "Strip Green Ink",
+        "canonical": "#1b5230",
+        "oklch": "oklch(45.4% 0.095 152)",
+        "tonalRamp": [
+          "#001003",
+          "#072c15",
+          "#1d4b2c",
+          "#336b45",
+          "#528d62",
+          "#7aad87",
+          "#a7d0b1",
+          "#d8f8df"
+        ]
+      },
+      "tint-lilac": {
+        "role": "secondary",
+        "displayName": "Strip Lilac",
+        "canonical": "#c3b1ea",
+        "oklch": "oklch(90.0% 0.036 301)",
+        "tonalRamp": [
+          "#0c0912",
+          "#26212e",
+          "#423c4c",
+          "#61596e",
+          "#81798f",
+          "#a19aae",
+          "#c7c1d1",
+          "#f0ecf9"
+        ]
+      },
+      "tint-lilac-ink": {
+        "role": "secondary",
+        "displayName": "Strip Lilac Ink",
+        "canonical": "#3f2a73",
+        "oklch": "oklch(43.8% 0.128 296)",
+        "tonalRamp": [
+          "#0f0422",
+          "#281946",
+          "#45326d",
+          "#654d97",
+          "#846dbc",
+          "#a491d7",
+          "#c9b9f5",
+          "#f2e7ff"
+        ]
+      },
+      "tint-teal": {
+        "role": "secondary",
+        "displayName": "Strip Teal",
+        "canonical": "#8fd3cf",
+        "oklch": "oklch(91.3% 0.012 252)",
+        "tonalRamp": [
+          "#090b0e",
+          "#222428",
+          "#3c4044",
+          "#595e64",
+          "#797e84",
+          "#9a9fa4",
+          "#c1c4c9",
+          "#eceff2"
+        ]
+      },
+      "tint-teal-ink": {
+        "role": "secondary",
+        "displayName": "Strip Teal Ink",
+        "canonical": "#164f4b",
+        "oklch": "oklch(39.7% 0.044 249)",
+        "tonalRamp": [
+          "#050c14",
+          "#192531",
+          "#324151",
+          "#4c6074",
+          "#6a8096",
+          "#8ea1b4",
+          "#b6c6d7",
+          "#e4f0fd"
+        ]
+      },
+      "tint-olive": {
+        "role": "secondary",
+        "displayName": "Strip Olive",
+        "canonical": "#c9d18a",
+        "oklch": "oklch(91.5% 0.031 192)",
+        "tonalRamp": [
+          "#040d0d",
+          "#192726",
+          "#314443",
+          "#4c6361",
+          "#6a8381",
+          "#8ea4a2",
+          "#b6c8c7",
+          "#e4f2f1"
+        ]
+      },
+      "tint-olive-ink": {
+        "role": "secondary",
+        "displayName": "Strip Olive Ink",
+        "canonical": "#454c12",
+        "oklch": "oklch(45.4% 0.066 189)",
+        "tonalRamp": [
+          "#000f0e",
+          "#042a28",
+          "#194845",
+          "#2f6965",
+          "#4e8a85",
+          "#77aaa5",
+          "#a5ceca",
+          "#d7f6f3"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Bay counts: large tabular mono, readable from across the desk."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Task title on the dashboard plate."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Strip title; struck through on DONE strips."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default text; descriptions open to 1.55 line-height and a 72ch measure."
+      },
+      "body-small": {
+        "displayName": "Body Small",
+        "purpose": "Agent / project field on a strip."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Tracked caps naming bays and sheet sections."
+      },
+      "label-control": {
+        "displayName": "Control Label",
+        "purpose": "Button labels."
+      },
+      "number": {
+        "displayName": "Number",
+        "purpose": "The strip's number field; 18px on the plate."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Ages, timestamps, details values, latest tool activity (11.5px)."
+      }
+    },
+    "shadows": [
+      {
+        "name": "strip-contact",
+        "value": "0 1px 2px rgba(0,0,0,.25)",
+        "purpose": "Every strip at rest."
+      },
+      {
+        "name": "strip-hover",
+        "value": "0 1px 2px rgba(0,0,0,.25), 0 0 0 1px #5c6166",
+        "purpose": "Strip hover: a 1px muted ink ring, never more lift."
+      },
+      {
+        "name": "sheet-contact",
+        "value": "0 1px 3px rgba(0,0,0,.3)",
+        "purpose": "Dashboard sheets and the plate."
+      },
+      {
+        "name": "bay-inset",
+        "value": "inset 0 0 0 1px #3d464e",
+        "purpose": "Bays and the details panel, read as slots cut into the board."
+      },
+      {
+        "name": "bay-drop",
+        "value": "inset 0 0 0 2px #f4f1e8",
+        "purpose": "Bay under a dragged strip."
+      },
+      {
+        "name": "active-outline",
+        "value": "inset 0 0 0 2px #e3b23c, 0 1px 2px rgba(0,0,0,.25)",
+        "purpose": "In-progress strip and plate."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 2px #9cc3ff",
+        "purpose": "Strip focus-within; elsewhere a 2px focus outline offset 2px."
+      },
+      {
+        "name": "live-halo",
+        "value": "0 0 0 3px rgba(143,209,173,.18)",
+        "purpose": "Connected live dot."
+      },
+      {
+        "name": "toast-lift",
+        "value": "0 10px 30px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.25)",
+        "purpose": "Undo / error toast only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "Strip movement, arrival, and toast entry."
+      },
+      {
+        "name": "state",
+        "value": "150ms",
+        "purpose": "Colour, border, and shadow changes on controls, bays, and strips."
+      },
+      {
+        "name": "strip-move",
+        "value": "200ms ease-out",
+        "purpose": "Strip transform."
+      },
+      {
+        "name": "toast-enter",
+        "value": "250ms ease-out, rising 16px",
+        "purpose": "Toast show / hide."
+      },
+      {
+        "name": "arrive",
+        "value": "450ms ease-out from translateX(-14px) with a fading stock halo",
+        "purpose": "A strip that changed bay since the last render."
+      },
+      {
+        "name": "undo-fuse",
+        "value": "6000ms linear scaleX(1 to 0)",
+        "purpose": "Undo window countdown on the toast."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "all durations 0s",
+        "purpose": "prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "bay-narrow",
+        "value": "400px (container query on each bay)",
+        "purpose": "Strip folds agent/project under the title."
+      },
+      {
+        "name": "stack",
+        "value": "860px",
+        "purpose": "Board and dashboard stack to one column; 16px gutters."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Outlined control on slate; wakes on hover.",
+      "html": "<div class=\"ds-slate\"><button type=\"button\" class=\"ds-btn\">Filter</button></div>",
+      "css": ":host, .ds-root { --board:#2b3238; --board-deep:#232a2f; --bay:#323a41; --bay-rule:#3d464e; --board-ink:#e8e6df; --board-muted:#a3acb3; --control-rule:#4a545c; --stock:#f4f1e8; --stock-done:#dcd8cd; --stock-rule:#d3cdbd; --ink:#1d2226; --ink-muted:#5c6166; --ink-done:#4a4f54; --active:#e3b23c; --active-ink:#7a5508; --live:#8fd1ad; --danger:#c4453c; --danger-ink:#fff; --focus:#9cc3ff; --sans:-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',Arial,sans-serif; --mono:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace; --ease-out:cubic-bezier(.16,1,.3,1); } .ds-slate{background:var(--board);padding:16px;font:14px/1.4 var(--sans);color:var(--board-ink);} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:4px 11px;border-radius:4px;cursor:pointer;font:600 12.5px var(--sans);letter-spacing:.02em;background:transparent;color:var(--board-ink);border:1px solid var(--control-rule);transition:background-color .15s,border-color .15s,color .15s;} .ds-btn:hover{border-color:var(--board-ink);background:rgba(255,255,255,.04);} .ds-btn:active{background:rgba(255,255,255,.08);} .ds-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px;} "
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger-hover",
+      "description": "Quiet at rest; fills Scrub Red only under the pointer (Clear all, Delete task).",
+      "html": "<div class=\"ds-slate\"><button type=\"button\" class=\"ds-btn ds-danger\"><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.7 9h6.6l.7-9\"/></svg>Delete task</button> <button type=\"button\" class=\"ds-btn ds-danger\">Clear all</button></div>",
+      "css": ":host, .ds-root { --board:#2b3238; --board-deep:#232a2f; --bay:#323a41; --bay-rule:#3d464e; --board-ink:#e8e6df; --board-muted:#a3acb3; --control-rule:#4a545c; --stock:#f4f1e8; --stock-done:#dcd8cd; --stock-rule:#d3cdbd; --ink:#1d2226; --ink-muted:#5c6166; --ink-done:#4a4f54; --active:#e3b23c; --active-ink:#7a5508; --live:#8fd1ad; --danger:#c4453c; --danger-ink:#fff; --focus:#9cc3ff; --sans:-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',Arial,sans-serif; --mono:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace; --ease-out:cubic-bezier(.16,1,.3,1); } .ds-slate{background:var(--board);padding:16px;font:14px/1.4 var(--sans);color:var(--board-ink);} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:4px 11px;border-radius:4px;cursor:pointer;font:600 12.5px var(--sans);letter-spacing:.02em;background:transparent;color:var(--board-ink);border:1px solid var(--control-rule);transition:background-color .15s,border-color .15s,color .15s;} .ds-btn:hover{border-color:var(--board-ink);background:rgba(255,255,255,.04);} .ds-btn:active{background:rgba(255,255,255,.08);} .ds-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px;} .ds-btn svg{width:16px;height:16px;flex:none;} .ds-danger:hover{background:var(--danger);border-color:var(--danger);color:var(--danger-ink);}"
+    },
+    {
+      "name": "Filter Select",
+      "kind": "input",
+      "refersTo": "select",
+      "description": "Deep-slate select; a set filter keeps a board-ink border.",
+      "html": "<div class=\"ds-slate\"><select class=\"ds-select\" aria-label=\"Filter by project\"><option>All projects</option></select> <select class=\"ds-select ds-set\" aria-label=\"Filter by agent\"><option>claude-code</option></select></div>",
+      "css": ":host, .ds-root { --board:#2b3238; --board-deep:#232a2f; --bay:#323a41; --bay-rule:#3d464e; --board-ink:#e8e6df; --board-muted:#a3acb3; --control-rule:#4a545c; --stock:#f4f1e8; --stock-done:#dcd8cd; --stock-rule:#d3cdbd; --ink:#1d2226; --ink-muted:#5c6166; --ink-done:#4a4f54; --active:#e3b23c; --active-ink:#7a5508; --live:#8fd1ad; --danger:#c4453c; --danger-ink:#fff; --focus:#9cc3ff; --sans:-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',Arial,sans-serif; --mono:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace; --ease-out:cubic-bezier(.16,1,.3,1); } .ds-slate{background:var(--board);padding:16px;font:14px/1.4 var(--sans);color:var(--board-ink);} .ds-select{appearance:none;-webkit-appearance:none;background:var(--board-deep) url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%23a3acb3' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") no-repeat right 8px center / 14px;border:1px solid var(--control-rule);border-radius:4px;padding:5px 30px 5px 10px;color:var(--board-ink);font:13px var(--sans);cursor:pointer;} .ds-select:hover{border-color:var(--board-muted);} .ds-select.ds-set{border-color:var(--board-ink);} .ds-select:focus-visible{outline:2px solid var(--focus);outline-offset:2px;}"
+    },
+    {
+      "name": "Top Bar",
+      "kind": "nav",
+      "refersTo": "topbar",
+      "description": "Sticky deep-slate bar: name, filters, live indicator.",
+      "html": "<div class=\"ds-topbar\"><span class=\"ds-name\">Stripboard</span><span class=\"ds-spacer\"></span><span class=\"ds-live ds-on\">Live</span></div>",
+      "css": ":host, .ds-root { --board:#2b3238; --board-deep:#232a2f; --bay:#323a41; --bay-rule:#3d464e; --board-ink:#e8e6df; --board-muted:#a3acb3; --control-rule:#4a545c; --stock:#f4f1e8; --stock-done:#dcd8cd; --stock-rule:#d3cdbd; --ink:#1d2226; --ink-muted:#5c6166; --ink-done:#4a4f54; --active:#e3b23c; --active-ink:#7a5508; --live:#8fd1ad; --danger:#c4453c; --danger-ink:#fff; --focus:#9cc3ff; --sans:-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',Arial,sans-serif; --mono:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace; --ease-out:cubic-bezier(.16,1,.3,1); } .ds-topbar{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 24px;background:var(--board-deep);border-bottom:1px solid var(--bay-rule);color:var(--board-ink);font:14px/1.4 var(--sans);} .ds-name{font-size:15px;font-weight:650;letter-spacing:.01em;} .ds-spacer{flex:1;} .ds-live{display:inline-flex;align-items:center;gap:7px;font:12px var(--mono);color:var(--board-muted);} .ds-live::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--board-muted);} .ds-live.ds-on{color:var(--live);} .ds-live.ds-on::before{background:var(--live);box-shadow:0 0 0 3px rgba(143,209,173,.18);}"
+    },
+    {
+      "name": "Bay Header",
+      "kind": "custom",
+      "refersTo": "bay-count-active",
+      "description": "Large mono count beside the tracked-caps bay name; amber for IN-PROGRESS.",
+      "html": "<div class=\"ds-slate\"><div class=\"ds-bayhead\"><h2><span class=\"ds-count\">7</span>TO-DO</h2></div><div class=\"ds-bayhead ds-ip\"><h2><span class=\"ds-count\">3</span>IN-PROGRESS</h2></div><div class=\"ds-bayhead\"><h2><span class=\"ds-count\">12</span>DONE</h2><button type=\"button\" class=\"ds-btn ds-danger\">Clear all</button></div></div>",
+      "css": ":host, .ds-root { --board:#2b3238; --board-deep:#232a2f; --bay:#323a41; --bay-rule:#3d464e; --board-ink:#e8e6df; --board-muted:#a3acb3; --control-rule:#4a545c; --stock:#f4f1e8; --stock-done:#dcd8cd; --stock-rule:#d3cdbd; --ink:#1d2226; --ink-muted:#5c6166; --ink-done:#4a4f54; --active:#e3b23c; --active-ink:#7a5508; --live:#8fd1ad; --danger:#c4453c; --danger-ink:#fff; --focus:#9cc3ff; --sans:-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',Arial,sans-serif; --mono:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace; --ease-out:cubic-bezier(.16,1,.3,1); } .ds-slate{background:var(--board);padding:16px;font:14px/1.4 var(--sans);color:var(--board-ink);display:grid;gap:8px;} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:4px 11px;border-radius:4px;cursor:pointer;font:600 12.5px var(--sans);letter-spacing:.02em;background:transparent;color:var(--board-ink);border:1px solid var(--control-rule);transition:background-color .15s,border-color .15s,color .15s;} .ds-btn:hover{border-color:var(--board-ink);background:rgba(255,255,255,.04);} .ds-btn:active{background:rgba(255,255,255,.08);} .ds-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px;} .ds-danger:hover{background:var(--danger);border-color:var(--danger);color:var(--danger-ink);} .ds-bayhead{display:flex;align-items:baseline;gap:10px;padding:12px 14px 10px;background:var(--bay);border-radius:3px;box-shadow:inset 0 0 0 1px var(--bay-rule);} .ds-bayhead h2{margin:0;display:flex;align-items:baseline;gap:10px;font:650 12px var(--sans);letter-spacing:.14em;color:var(--board-muted);} .ds-count{font:600 22px/1 var(--mono);font-variant-numeric:tabular-nums;letter-spacing:0;color:var(--board-ink);} .ds-ip .ds-count{color:var(--active);} .ds-bayhead .ds-btn{margin-left:auto;}"
+    },
+    {
+      "name": "Flight Strip",
+      "kind": "card",
+      "refersTo": "strip",
+      "description": "The task: number field in the agent tint | title + activity | agent/project | age. In progress is cocked and amber-outlined; done is dimmed, struck, and removable.",
+      "html": "<div class=\"ds-slate\"><div class=\"ds-bay\"><article class=\"ds-strip \"><span class=\"ds-num\" style=\"--tint:#9dbff0;--tint-ink:#153d73\">#41</span><div class=\"ds-body\"><a class=\"ds-title\" href=\"#\">Write migration for events table</a></div><div class=\"ds-fields\"><b>claude-code</b><span>agent-kanban</span></div><time class=\"ds-age\">4m</time></article><article class=\"ds-strip ds-active\"><span class=\"ds-num\" style=\"--tint:#f0a6b8;--tint-ink:#6e1f36\">#38</span><div class=\"ds-body\"><a class=\"ds-title\" href=\"#\">Wire SSE reconnect backoff</a><span class=\"ds-activity\">Edit src/live.rs</span></div><div class=\"ds-fields\"><b>codex</b><span>agent-kanban</span></div><time class=\"ds-age\">now</time></article><article class=\"ds-strip ds-done\"><span class=\"ds-num\" style=\"--tint:#9fd8ae;--tint-ink:#1b5230\">#29</span><div class=\"ds-body\"><a class=\"ds-title\" href=\"#\">Add DELETE /api/tasks/{id}</a></div><div class=\"ds-fields\"><b>ci-bot</b><span>agent-kanban</span></div><time class=\"ds-age\">2h</time><button type=\"button\" class=\"ds-rm\" aria-label=\"Remove #29 from the board\"><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 4l8 8M12 4l-8 8\"/></svg></button></article></div></div>",
+      "css": ":host, .ds-root { --board:#2b3238; --board-deep:#232a2f; --bay:#323a41; --bay-rule:#3d464e; --board-ink:#e8e6df; --board-muted:#a3acb3; --control-rule:#4a545c; --stock:#f4f1e8; --stock-done:#dcd8cd; --stock-rule:#d3cdbd; --ink:#1d2226; --ink-muted:#5c6166; --ink-done:#4a4f54; --active:#e3b23c; --active-ink:#7a5508; --live:#8fd1ad; --danger:#c4453c; --danger-ink:#fff; --focus:#9cc3ff; --sans:-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',Arial,sans-serif; --mono:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace; --ease-out:cubic-bezier(.16,1,.3,1); } .ds-slate{background:var(--board);padding:16px;font:14px/1.4 var(--sans);color:var(--board-ink);} .ds-bay{background:var(--bay);border-radius:3px;box-shadow:inset 0 0 0 1px var(--bay-rule);padding:2px 10px 12px;display:flex;flex-direction:column;gap:6px;} .ds-strip{position:relative;display:grid;grid-template-columns:54px minmax(0,1fr) 112px 44px;min-height:44px;background:var(--stock);color:var(--ink);border-radius:2px;box-shadow:0 1px 2px rgba(0,0,0,.25);font:14px/1.4 var(--sans);transition:transform .2s var(--ease-out),box-shadow .15s;} .ds-strip:hover{box-shadow:0 1px 2px rgba(0,0,0,.25),0 0 0 1px var(--ink-muted);} .ds-strip:focus-within{box-shadow:0 0 0 2px var(--focus);} .ds-strip>*{padding:7px 9px;min-width:0;} .ds-strip>*+*{border-left:1px solid var(--stock-rule);} .ds-num{display:flex;align-items:center;font:600 12.5px/1 var(--mono);font-variant-numeric:tabular-nums;background:var(--tint,#e2e4e6);color:var(--tint-ink,#3d4449);border-radius:2px 0 0 2px;} .ds-body{display:flex;flex-direction:column;justify-content:center;gap:2px;} .ds-title{font-weight:600;font-size:13.5px;line-height:1.3;color:inherit;text-decoration:none;} .ds-title:focus-visible{outline:none;} .ds-activity{font:11.5px/1.3 var(--mono);color:var(--ink-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .ds-fields{display:flex;flex-direction:column;justify-content:center;font-size:11.5px;line-height:1.3;color:var(--ink-muted);} .ds-fields b{color:var(--ink);font-weight:600;} .ds-age{display:flex;align-items:center;justify-content:flex-end;font:12px var(--mono);font-variant-numeric:tabular-nums;color:var(--ink-muted);} .ds-strip.ds-active{margin-left:8px;box-shadow:inset 0 0 0 2px var(--active),0 1px 2px rgba(0,0,0,.25);} .ds-strip.ds-active .ds-age{color:var(--active-ink);font-weight:600;} .ds-strip.ds-active:focus-within{box-shadow:inset 0 0 0 2px var(--active),0 0 0 2px var(--focus);} .ds-strip.ds-done{background:var(--stock-done);grid-template-columns:54px minmax(0,1fr) 112px 44px 36px;} .ds-strip.ds-done .ds-title{color:var(--ink-done);text-decoration:line-through;text-decoration-color:rgba(74,79,84,.55);text-decoration-thickness:1px;} .ds-strip.ds-done .ds-num{filter:saturate(.55);} .ds-rm{display:grid;place-items:center;padding:0;background:none;border:0;border-left:1px solid var(--stock-rule);border-radius:0 2px 2px 0;color:var(--ink-muted);cursor:pointer;opacity:.55;transition:opacity .15s,background-color .15s,color .15s;} .ds-strip:hover .ds-rm,.ds-rm:focus-visible{opacity:1;} .ds-rm:hover{background:var(--danger);color:var(--danger-ink);border-left-color:var(--danger);} .ds-rm:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;}"
+    },
+    {
+      "name": "Segmented Status",
+      "kind": "chip",
+      "refersTo": "status-pressed-active",
+      "description": "Dashboard status switch on stock; pressed fills ink, pressed IN-PROGRESS fills amber.",
+      "html": "<div class=\"ds-sheet\"><div class=\"ds-status\" role=\"group\" aria-label=\"Status\"><button type=\"button\" aria-pressed=\"false\">TO-DO</button><button type=\"button\" aria-pressed=\"true\" data-ip>IN-PROGRESS</button><button type=\"button\" aria-pressed=\"false\">DONE</button></div></div>",
+      "css": ":host, .ds-root { --board:#2b3238; --board-deep:#232a2f; --bay:#323a41; --bay-rule:#3d464e; --board-ink:#e8e6df; --board-muted:#a3acb3; --control-rule:#4a545c; --stock:#f4f1e8; --stock-done:#dcd8cd; --stock-rule:#d3cdbd; --ink:#1d2226; --ink-muted:#5c6166; --ink-done:#4a4f54; --active:#e3b23c; --active-ink:#7a5508; --live:#8fd1ad; --danger:#c4453c; --danger-ink:#fff; --focus:#9cc3ff; --sans:-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',Arial,sans-serif; --mono:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace; --ease-out:cubic-bezier(.16,1,.3,1); } .ds-sheet{background:var(--stock);color:var(--ink);padding:16px 20px;border-radius:2px;box-shadow:0 1px 3px rgba(0,0,0,.3);} .ds-status{display:inline-flex;border:1px solid var(--stock-rule);border-radius:4px;overflow:hidden;} .ds-status button{padding:6px 14px;border:0;background:transparent;cursor:pointer;white-space:nowrap;font:600 11.5px var(--sans);letter-spacing:.1em;color:var(--ink-muted);transition:background-color .15s,color .15s;} .ds-status button+button{border-left:1px solid var(--stock-rule);} .ds-status button:hover:not([aria-pressed=true]){background:rgba(0,0,0,.05);color:var(--ink);} .ds-status button[aria-pressed=true]{background:var(--ink);color:var(--stock);cursor:default;} .ds-status button[data-ip][aria-pressed=true]{background:var(--active);color:var(--ink);} .ds-status button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;}"
+    },
+    {
+      "name": "Note Field",
+      "kind": "input",
+      "refersTo": "button-on-stock",
+      "description": "Paper note field with the ink-outlined Add note button.",
+      "html": "<div class=\"ds-sheet\"><form class=\"ds-form\" onsubmit=\"return false\"><textarea rows=\"1\" placeholder=\"Add a note\" aria-label=\"Note\"></textarea><button class=\"ds-addnote\">Add note</button></form></div>",
+      "css": ":host, .ds-root { --board:#2b3238; --board-deep:#232a2f; --bay:#323a41; --bay-rule:#3d464e; --board-ink:#e8e6df; --board-muted:#a3acb3; --control-rule:#4a545c; --stock:#f4f1e8; --stock-done:#dcd8cd; --stock-rule:#d3cdbd; --ink:#1d2226; --ink-muted:#5c6166; --ink-done:#4a4f54; --active:#e3b23c; --active-ink:#7a5508; --live:#8fd1ad; --danger:#c4453c; --danger-ink:#fff; --focus:#9cc3ff; --sans:-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',Arial,sans-serif; --mono:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace; --ease-out:cubic-bezier(.16,1,.3,1); } .ds-sheet{background:var(--stock);color:var(--ink);padding:16px 20px;border-radius:2px;box-shadow:0 1px 3px rgba(0,0,0,.3);font:14px/1.4 var(--sans);} .ds-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;} .ds-form textarea{min-height:40px;resize:vertical;padding:9px 11px;border-radius:3px;background:#fbfaf5;color:var(--ink);border:1px solid var(--stock-rule);font:inherit;line-height:1.4;} .ds-form textarea::placeholder{color:var(--ink-muted);} .ds-form textarea:focus-visible{outline:2px solid var(--focus);outline-offset:0;border-color:transparent;} .ds-addnote{min-height:40px;padding:4px 11px;border-radius:4px;cursor:pointer;font:600 12.5px var(--sans);letter-spacing:.02em;background:transparent;color:var(--ink);border:1px solid var(--ink);transition:background-color .15s,color .15s;} .ds-addnote:hover{background:var(--ink);color:var(--stock);} .ds-addnote:focus-visible{outline:2px solid var(--focus);outline-offset:2px;}"
+    },
+    {
+      "name": "Undo Toast",
+      "kind": "custom",
+      "refersTo": "toast",
+      "description": "Stock slip with Undo and a fuse that burns down over the 6s undo window.",
+      "html": "<div class=\"ds-slate\"><div class=\"ds-toast\" role=\"status\"><span>Removed 12 tasks</span><button type=\"button\" class=\"ds-undo\"><svg viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5.5 3.5L2.5 6.5l3 3M2.5 6.5H10a3.5 3.5 0 010 7H7\"/></svg>Undo</button><span class=\"ds-fuse\"></span></div></div>",
+      "css": ":host, .ds-root { --board:#2b3238; --board-deep:#232a2f; --bay:#323a41; --bay-rule:#3d464e; --board-ink:#e8e6df; --board-muted:#a3acb3; --control-rule:#4a545c; --stock:#f4f1e8; --stock-done:#dcd8cd; --stock-rule:#d3cdbd; --ink:#1d2226; --ink-muted:#5c6166; --ink-done:#4a4f54; --active:#e3b23c; --active-ink:#7a5508; --live:#8fd1ad; --danger:#c4453c; --danger-ink:#fff; --focus:#9cc3ff; --sans:-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',Arial,sans-serif; --mono:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,monospace; --ease-out:cubic-bezier(.16,1,.3,1); } .ds-slate{background:var(--board);padding:16px;font:14px/1.4 var(--sans);color:var(--board-ink);} .ds-toast{position:relative;display:inline-flex;align-items:center;gap:14px;overflow:hidden;padding:10px 10px 10px 16px;background:var(--stock);color:var(--ink);border-radius:4px;box-shadow:0 10px 30px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.25);} .ds-undo{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 11px;border-radius:4px;cursor:pointer;font:600 12.5px var(--sans);letter-spacing:.02em;background:transparent;color:var(--ink);border:1px solid var(--stock-rule);transition:background-color .15s,border-color .15s;} .ds-undo:hover{border-color:var(--ink);background:rgba(0,0,0,.04);} .ds-undo:focus-visible{outline:2px solid var(--focus);outline-offset:2px;} .ds-fuse{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--ink-muted);transform-origin:left;transform:scaleX(.6);}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Flight Strip Board",
+    "overview": "Every task is a flight progress strip: a pale, ruled paper slip with fixed fields, slotted into one of three recessed slate bays (TO-DO, IN-PROGRESS, DONE). Agents move strips bay to bay; the developer reads the board from across the desk the way a controller reads a strip bay, by position, colour of the number field, and the one amber outline that says \"moving now\". The system refuses the soft rounded-card kanban with pill badges: a task is one ruled row of fixed fields, read at a glance.\n\nThe world is two materials. The board is dark, cool slate, built in a few close steps (board, deep board, bay, rule) so depth reads as recess rather than lift. The strips are warm off-white stock with hairline field rules, printed in near-black ink. Colour is rationed: a family of pale agent tints prints only the number field, amber belongs to in-progress work, red appears only under a pointer about to delete something. Every figure (task numbers, counts, ages, timestamps) is set in tabular mono so columns of numbers hold still while the board updates live.\n\nDensity is high and deliberate: 44px strips, 6px between them, dozens per bay without scrolling chrome. Motion is small and causal: a strip that changes bay slides in from the left, a removed strip leaves at once and an undo toast burns down a fuse.",
+    "keyCharacteristics": [
+      "Dark slate board with recessed bays; pale warm strip stock with hairline field rules.",
+      "Fixed strip anatomy: number field | title + latest activity | agent / project | age.",
+      "The number field is printed in a per-agent tint, hashed from the agent name.",
+      "Amber means in progress: outline, count, age, pressed status. Nothing else is amber.",
+      "Tabular mono for every figure; tracked caps for bay and section names.",
+      "Square-shouldered geometry: 2-4px corners, no pills, no floating cards."
+    ],
+    "rules": [
+      {
+        "name": "The Amber Is Moving Rule",
+        "body": "Amber marks in-progress work and nothing else. If an element is amber, an agent is working on it right now. (Text selection is the one built exception.)",
+        "section": "colors"
+      },
+      {
+        "name": "The Printed Number Rule",
+        "body": "Agent colour lives only in the number field. Strip stock is never tinted, and tints never become bay, badge, or border colours.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Under The Hand Rule",
+        "body": "Red appears only on hover or focus of a destructive control, or on a failure toast. A board at rest has no red on it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Every number on screen is mono with tabular figures. A figure set in the sans is a bug.",
+        "section": "typography"
+      },
+      {
+        "name": "The Caps Are Names Rule",
+        "body": "Tracked caps name a bay, a section, a status, or an event kind. They are never used as decoration above another heading.",
+        "section": "typography"
+      },
+      {
+        "name": "The Slotted Not Floating Rule",
+        "body": "Strips sit in bays; they do not hover above them. Hover adds a 1px muted ink ring, never a bigger shadow.",
+        "section": "elevation"
+      },
+      {
+        "name": "The No Pills Rule",
+        "body": "Nothing is fully rounded except the live dot. State is shown by strip treatment (outline, offset, dimming, strike), never by a pill badge.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** build every task view from the strip anatomy: number field, title/activity, agent/project, age, separated by 1px field rules.",
+      "**Do** print agent identity only in the number field, using the hashed tint pairs.",
+      "**Do** keep amber for in-progress state: outline, count, age, pressed status.",
+      "**Do** set every figure and machine string in mono with tabular figures.",
+      "**Do** show depth by recess (slate steps and 1px inset rules) and give strips only the contact shadow.",
+      "**Do** make deletion immediate and reversible: remove at once, offer Undo in the toast, send the request after the window.",
+      "**Do** keep motion causal and short (0.15s state transitions, 0.2-0.45s expo-out movement) and honour reduced motion by zeroing durations."
+    ],
+    "donts": [
+      "**Don't** use soft rounded cards or pill badges for tasks or status; corners stay at 2-4px.",
+      "**Don't** use amber for anything that is not in progress, or red for anything that is not about to be destroyed.",
+      "**Don't** tint the strip stock, a bay, or a border with an agent colour.",
+      "**Don't** lift strips with larger shadows on hover or drag; they are slotted, not floating.",
+      "**Don't** set counts, ages, or IDs in the proportional sans.",
+      "**Don't** add a confirm dialog for removal; the undo window replaces it."
+    ]
+  }
+}

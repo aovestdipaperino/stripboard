@@ -1,0 +1,402 @@
+// Rust guideline compliant 2025-10-17
+//! SQLite-backed persistence for tasks and their activity timelines.
+//!
+//! All access goes through a single connection guarded by a mutex. Every
+//! operation is a handful of indexed queries, so the lock is held only briefly
+//! and is never held across an `.await`.
+
+use std::path::Path;
+use std::sync::{Mutex, MutexGuard};
+
+use anyhow::{Context, Result};
+use chrono::Utc;
+use rusqlite::{Connection, OptionalExtension, Row, params};
+
+use crate::model::{Event, NewEvent, NewTask, Status, Task, TaskDetail, TaskFilter, TaskId, TaskPatch};
+
+const SCHEMA: &str = "
+PRAGMA foreign_keys = ON;
+PRAGMA journal_mode = WAL;
+CREATE TABLE IF NOT EXISTS tasks (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    title        TEXT NOT NULL,
+    description  TEXT,
+    status       TEXT NOT NULL,
+    agent        TEXT,
+    session_id   TEXT,
+    project      TEXT,
+    external_key TEXT UNIQUE,
+    created_at   TEXT NOT NULL,
+    updated_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS tasks_session ON tasks(session_id, status);
+CREATE TABLE IF NOT EXISTS events (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id    INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL,
+    message    TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS events_task ON events(task_id, id);
+";
+
+const TASK_COLUMNS: &str =
+    "id, title, description, status, agent, session_id, project, external_key, created_at, updated_at";
+
+/// Persistent task store.
+#[derive(Debug)]
+pub struct Store {
+    conn: Mutex<Connection>,
+}
+
+/// Outcome of [`Store::upsert`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Upserted {
+    /// The task after the operation.
+    pub task: Task,
+    /// `true` if a new task was inserted, `false` if an existing one was updated.
+    pub created: bool,
+}
+
+impl Store {
+    /// Opens (creating if needed) the database file at `path`.
+    ///
+    /// # Errors
+    /// Fails if the file cannot be opened or the schema cannot be applied.
+    pub fn open(path: &Path) -> Result<Self> {
+        let conn = Connection::open(path).with_context(|| format!("opening database {}", path.display()))?;
+        Self::with_connection(conn)
+    }
+
+    /// Opens a throwaway in-memory database for tests.
+    ///
+    /// # Errors
+    /// Fails if the schema cannot be applied.
+    #[cfg(test)]
+    pub fn open_in_memory() -> Result<Self> {
+        Self::with_connection(Connection::open_in_memory()?)
+    }
+
+    fn with_connection(conn: Connection) -> Result<Self> {
+        conn.execute_batch(SCHEMA).context("applying schema")?;
+        Ok(Self { conn: Mutex::new(conn) })
+    }
+
+    fn conn(&self) -> MutexGuard<'_, Connection> {
+        // A poisoned lock means a previous operation panicked mid-way; SQLite
+        // keeps the data consistent, so continuing is safe.
+        self.conn.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Creates a task, or updates the existing one with the same `external_key`.
+    ///
+    /// On update, the title is replaced and description/status/agent are
+    /// replaced only when provided. Status changes are recorded on the timeline.
+    ///
+    /// # Errors
+    /// Fails on database errors.
+    pub fn upsert(&self, new: &NewTask) -> Result<Upserted> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        let now = Utc::now();
+
+        let existing = match &new.external_key {
+            Some(key) => tx
+                .query_row(&format!("SELECT {TASK_COLUMNS} FROM tasks WHERE external_key = ?1"), [key], task_from_row)
+                .optional()?,
+            None => None,
+        };
+
+        let (id, created) = if let Some(old) = existing {
+            let status = new.status.unwrap_or(old.status);
+            tx.execute(
+                "UPDATE tasks SET title = ?1, description = COALESCE(?2, description), status = ?3,
+                 agent = COALESCE(?4, agent), project = COALESCE(?5, project), updated_at = ?6 WHERE id = ?7",
+                params![new.title, new.description, status.as_str(), new.agent, new.project, now, old.id],
+            )?;
+            if status != old.status {
+                insert_event(&tx, old.id, "status", &format!("{} → {}", old.status, status))?;
+            }
+            (old.id, false)
+        } else {
+            let status = new.status.unwrap_or(Status::Todo);
+            tx.execute(
+                "INSERT INTO tasks (title, description, status, agent, session_id, project, external_key, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+                params![
+                    new.title,
+                    new.description,
+                    status.as_str(),
+                    new.agent,
+                    new.session_id,
+                    new.project,
+                    new.external_key,
+                    now
+                ],
+            )?;
+            let id = tx.last_insert_rowid();
+            let by = new.agent.as_deref().map(|a| format!(" by {a}")).unwrap_or_default();
+            insert_event(&tx, id, "created", &format!("Created in {status}{by}"))?;
+            (id, true)
+        };
+
+        let task = fetch_task(&tx, id)?.context("task vanished during upsert")?;
+        tx.commit()?;
+        Ok(Upserted { task, created })
+    }
+
+    /// Returns the task and its timeline, or `None` if it does not exist.
+    ///
+    /// # Errors
+    /// Fails on database errors.
+    pub fn detail(&self, id: TaskId) -> Result<Option<TaskDetail>> {
+        let conn = self.conn();
+        let Some(task) = fetch_task(&conn, id)? else {
+            return Ok(None);
+        };
+        let mut stmt =
+            conn.prepare("SELECT id, task_id, kind, message, created_at FROM events WHERE task_id = ?1 ORDER BY id")?;
+        let events = stmt.query_map([id], event_from_row)?.collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(Some(TaskDetail { task, events }))
+    }
+
+    /// Lists tasks matching `filter`, most recently updated first, with their latest activity.
+    ///
+    /// # Errors
+    /// Fails on database errors.
+    pub fn list(&self, filter: &TaskFilter) -> Result<Vec<Task>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {TASK_COLUMNS},
+                    (SELECT message FROM events WHERE task_id = tasks.id ORDER BY id DESC LIMIT 1)
+             FROM tasks
+             WHERE (?1 IS NULL OR status = ?1) AND (?2 IS NULL OR project = ?2)
+               AND (?3 IS NULL OR agent = ?3) AND (?4 IS NULL OR session_id = ?4)
+             ORDER BY updated_at DESC, id DESC"
+        ))?;
+        let rows = stmt.query_map(
+            params![filter.status.map(Status::as_str), filter.project, filter.agent, filter.session_id],
+            |row| Ok(Task { last_activity: row.get(10)?, ..task_from_row(row)? }),
+        )?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    /// Applies `patch` to a task, returning the updated task or `None` if missing.
+    ///
+    /// # Errors
+    /// Fails on database errors.
+    pub fn update(&self, id: TaskId, patch: &TaskPatch) -> Result<Option<Task>> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        let Some(old) = fetch_task(&tx, id)? else {
+            return Ok(None);
+        };
+        let status = patch.status.unwrap_or(old.status);
+        tx.execute(
+            "UPDATE tasks SET title = COALESCE(?1, title), description = COALESCE(?2, description),
+             status = ?3, agent = COALESCE(?4, agent), updated_at = ?5 WHERE id = ?6",
+            params![patch.title, patch.description, status.as_str(), patch.agent, Utc::now(), id],
+        )?;
+        if status != old.status {
+            insert_event(&tx, id, "status", &format!("{} → {}", old.status, status))?;
+        }
+        if let Some(note) = patch.note.as_deref().filter(|n| !n.trim().is_empty()) {
+            insert_event(&tx, id, "note", note)?;
+        }
+        let task = fetch_task(&tx, id)?;
+        tx.commit()?;
+        Ok(task)
+    }
+
+    /// Appends an event to a task's timeline, or returns `None` if the task is missing.
+    ///
+    /// # Errors
+    /// Fails on database errors.
+    pub fn add_event(&self, id: TaskId, event: &NewEvent) -> Result<Option<Event>> {
+        let conn = self.conn();
+        if fetch_task(&conn, id)?.is_none() {
+            return Ok(None);
+        }
+        let event_id = insert_event(&conn, id, event.kind.as_deref().unwrap_or("note"), &event.message)?;
+        conn.execute("UPDATE tasks SET updated_at = ?1 WHERE id = ?2", params![Utc::now(), id])?;
+        let event = conn.query_row(
+            "SELECT id, task_id, kind, message, created_at FROM events WHERE id = ?1",
+            [event_id],
+            event_from_row,
+        )?;
+        Ok(Some(event))
+    }
+
+    /// Deletes a task and its timeline. Returns `false` if it did not exist.
+    ///
+    /// # Errors
+    /// Fails on database errors.
+    pub fn delete(&self, id: TaskId) -> Result<bool> {
+        Ok(self.conn().execute("DELETE FROM tasks WHERE id = ?1", [id])? > 0)
+    }
+
+    /// Deletes several tasks and their timelines at once. Returns how many existed.
+    ///
+    /// # Errors
+    /// Fails on database errors; no task is deleted in that case.
+    pub fn delete_many(&self, ids: &[TaskId]) -> Result<usize> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        let mut deleted = 0;
+        {
+            let mut stmt = tx.prepare("DELETE FROM tasks WHERE id = ?1")?;
+            for id in ids {
+                deleted += stmt.execute([id])?;
+            }
+        }
+        tx.commit()?;
+        Ok(deleted)
+    }
+
+    /// Looks up a task by its idempotency key.
+    ///
+    /// # Errors
+    /// Fails on database errors.
+    pub fn find_by_key(&self, key: &str) -> Result<Option<Task>> {
+        Ok(self
+            .conn()
+            .query_row(&format!("SELECT {TASK_COLUMNS} FROM tasks WHERE external_key = ?1"), [key], task_from_row)
+            .optional()?)
+    }
+}
+
+fn fetch_task(conn: &Connection, id: TaskId) -> Result<Option<Task>> {
+    Ok(conn.query_row(&format!("SELECT {TASK_COLUMNS} FROM tasks WHERE id = ?1"), [id], task_from_row).optional()?)
+}
+
+fn insert_event(conn: &Connection, task_id: TaskId, kind: &str, message: &str) -> Result<i64> {
+    conn.execute(
+        "INSERT INTO events (task_id, kind, message, created_at) VALUES (?1, ?2, ?3, ?4)",
+        params![task_id, kind, message, Utc::now()],
+    )?;
+    Ok(conn.last_insert_rowid())
+}
+
+fn task_from_row(row: &Row<'_>) -> rusqlite::Result<Task> {
+    let status: String = row.get(3)?;
+    Ok(Task {
+        id: row.get(0)?,
+        title: row.get(1)?,
+        description: row.get(2)?,
+        status: status
+            .parse()
+            .map_err(|e| rusqlite::Error::FromSqlConversionFailure(3, rusqlite::types::Type::Text, Box::new(e)))?,
+        agent: row.get(4)?,
+        session_id: row.get(5)?,
+        project: row.get(6)?,
+        external_key: row.get(7)?,
+        created_at: row.get(8)?,
+        updated_at: row.get(9)?,
+        last_activity: None,
+        url: None,
+    })
+}
+
+fn event_from_row(row: &Row<'_>) -> rusqlite::Result<Event> {
+    Ok(Event {
+        id: row.get(0)?,
+        task_id: row.get(1)?,
+        kind: row.get(2)?,
+        message: row.get(3)?,
+        created_at: row.get(4)?,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn new_task(title: &str) -> NewTask {
+        NewTask { title: title.to_owned(), ..NewTask::default() }
+    }
+
+    #[test]
+    fn create_defaults_to_todo_and_logs_event() {
+        let store = Store::open_in_memory().unwrap();
+        let up = store.upsert(&new_task("write tests")).unwrap();
+        assert!(up.created);
+        assert_eq!(up.task.status, Status::Todo);
+        let detail = store.detail(up.task.id).unwrap().unwrap();
+        assert_eq!(detail.events.len(), 1);
+        assert_eq!(detail.events[0].kind, "created");
+    }
+
+    #[test]
+    fn upsert_by_key_updates_in_place() {
+        let store = Store::open_in_memory().unwrap();
+        let mut t = new_task("a");
+        t.external_key = Some("k1".into());
+        let first = store.upsert(&t).unwrap();
+        t.title = "a renamed".into();
+        t.status = Some(Status::InProgress);
+        let second = store.upsert(&t).unwrap();
+        assert!(!second.created);
+        assert_eq!(first.task.id, second.task.id);
+        assert_eq!(second.task.title, "a renamed");
+        assert_eq!(second.task.status, Status::InProgress);
+        let events = store.detail(first.task.id).unwrap().unwrap().events;
+        assert_eq!(events.last().unwrap().message, "todo → in_progress");
+    }
+
+    #[test]
+    fn update_moves_and_notes() {
+        let store = Store::open_in_memory().unwrap();
+        let id = store.upsert(&new_task("x")).unwrap().task.id;
+        let patch = TaskPatch { status: Some(Status::Done), note: Some("shipped".into()), ..TaskPatch::default() };
+        let task = store.update(id, &patch).unwrap().unwrap();
+        assert_eq!(task.status, Status::Done);
+        let kinds: Vec<_> = store.detail(id).unwrap().unwrap().events.into_iter().map(|e| e.kind).collect();
+        assert_eq!(kinds, ["created", "status", "note"]);
+        assert!(store.update(999, &patch).unwrap().is_none());
+    }
+
+    #[test]
+    fn list_filters_by_status() {
+        let store = Store::open_in_memory().unwrap();
+        store.upsert(&new_task("a")).unwrap();
+        let mut b = new_task("b");
+        b.status = Some(Status::Done);
+        store.upsert(&b).unwrap();
+        let done = store.list(&TaskFilter { status: Some(Status::Done), ..TaskFilter::default() }).unwrap();
+        assert_eq!(done.len(), 1);
+        assert_eq!(done[0].title, "b");
+        assert_eq!(store.list(&TaskFilter::default()).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn delete_cascades_events() {
+        let store = Store::open_in_memory().unwrap();
+        let id = store.upsert(&new_task("a")).unwrap().task.id;
+        store.add_event(id, &NewEvent { message: "hi".into(), kind: None }).unwrap().unwrap();
+        assert!(store.delete(id).unwrap());
+        assert!(!store.delete(id).unwrap());
+        assert!(store.detail(id).unwrap().is_none());
+    }
+
+    #[test]
+    fn delete_many_counts_existing_only() {
+        let store = Store::open_in_memory().unwrap();
+        let a = store.upsert(&new_task("a")).unwrap().task.id;
+        let b = store.upsert(&new_task("b")).unwrap().task.id;
+        let c = store.upsert(&new_task("c")).unwrap().task.id;
+        assert_eq!(store.delete_many(&[a, b, 999]).unwrap(), 2);
+        let left = store.list(&TaskFilter::default()).unwrap();
+        assert_eq!(left.iter().map(|t| t.id).collect::<Vec<_>>(), vec![c]);
+        assert_eq!(store.delete_many(&[]).unwrap(), 0);
+    }
+
+    #[test]
+    fn list_carries_latest_activity() {
+        let store = Store::open_in_memory().unwrap();
+        let id = store.upsert(&new_task("a")).unwrap().task.id;
+        store.add_event(id, &NewEvent { message: "Bash: cargo test".into(), kind: Some("tool".into()) }).unwrap();
+        let listed = store.list(&TaskFilter::default()).unwrap();
+        assert_eq!(listed[0].last_activity.as_deref(), Some("Bash: cargo test"));
+        assert!(store.detail(id).unwrap().unwrap().task.last_activity.is_none());
+    }
+}

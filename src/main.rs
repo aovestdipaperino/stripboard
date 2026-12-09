@@ -1,0 +1,64 @@
+// Rust guideline compliant 2025-10-17
+//! Stripboard: a small Kanban server that AI agents update through HTTP and hooks.
+//!
+//! Tasks live in three columns (TO-DO, IN-PROGRESS, DONE). Agents create and
+//! move them through the JSON API under `/api`, or by forwarding raw Claude Code
+//! hook payloads to `/api/hooks/claude-code`. The board is served at `/`, and
+//! every task has a detail dashboard at `/tasks/{id}`.
+
+mod api;
+mod hooks;
+mod model;
+mod store;
+
+use std::net::SocketAddr;
+use std::path::PathBuf;
+
+use anyhow::{Context, Result};
+use clap::Parser;
+use mimalloc::MiMalloc;
+use tracing_subscriber::EnvFilter;
+
+#[global_allocator]
+static GLOBAL: MiMalloc = MiMalloc;
+
+/// Command-line options.
+#[derive(Debug, Parser)]
+#[command(version, about)]
+struct Args {
+    /// Address to listen on.
+    #[arg(long, env = "STRIPBOARD_ADDR", default_value = "127.0.0.1:7878")]
+    addr: SocketAddr,
+
+    /// SQLite database file; created if missing.
+    #[arg(long, env = "STRIPBOARD_DB", default_value = "stripboard.db")]
+    db: PathBuf,
+
+    /// Public base URL used in task links; defaults to `http://<addr>`.
+    #[arg(long, env = "STRIPBOARD_PUBLIC_URL")]
+    public_url: Option<String>,
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
+        .init();
+
+    let args = Args::parse();
+    let store = store::Store::open(&args.db)?;
+    let base_url = args.public_url.unwrap_or_else(|| format!("http://{}", args.addr));
+    let app = api::router(api::AppState::new(store, &base_url));
+
+    let listener = tokio::net::TcpListener::bind(args.addr).await.with_context(|| format!("binding {}", args.addr))?;
+    tracing::info!(board = %base_url, db = %args.db.display(), "stripboard listening");
+    axum::serve(listener, app).with_graceful_shutdown(shutdown_signal()).await?;
+    Ok(())
+}
+
+async fn shutdown_signal() {
+    if let Err(e) = tokio::signal::ctrl_c().await {
+        tracing::warn!(error = %e, "could not listen for ctrl-c");
+        std::future::pending::<()>().await;
+    }
+}

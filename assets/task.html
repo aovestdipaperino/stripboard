@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task</title>
+<link rel="stylesheet" href="/app.css">
+<style>
+  main {
+    max-width: 1120px; margin: 0 auto; padding: 22px 24px 48px;
+    display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start;
+  }
+  .sheet { background: var(--stock); color: var(--ink); border-radius: 2px; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+
+  /* The strip, enlarged. */
+  .plate { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr); }
+  .plate.active::before { content: ""; position: absolute; inset: 0; z-index: 2; border: 2px solid var(--active); border-radius: 2px; pointer-events: none; }
+  .plate .num { display: flex; align-items: flex-start; justify-content: center; padding: 18px 8px; font-size: 18px; border-radius: 2px 0 0 2px; }
+  .plate .head { padding: 16px 20px 18px; border-left: 1px solid var(--stock-rule); }
+  .plate h1 { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 650; letter-spacing: -.01em; overflow-wrap: anywhere; text-wrap: balance; }
+  .plate .who { margin-top: 6px; color: var(--ink-muted); font-size: 13px; }
+  .plate .who b { color: var(--ink); font-weight: 600; }
+
+  .status { display: inline-flex; margin-top: 14px; border: 1px solid var(--stock-rule); border-radius: 4px; overflow: hidden; }
+  .status button {
+    padding: 6px 14px; border: 0; background: transparent; cursor: pointer; white-space: nowrap;
+    font: 600 11.5px var(--sans); letter-spacing: .1em; color: var(--ink-muted);
+    transition: background-color .15s, color .15s;
+  }
+  .status button + button { border-left: 1px solid var(--stock-rule); }
+  .status button:hover:not([aria-pressed="true"]) { background: rgba(0, 0, 0, .05); color: var(--ink); }
+  .status button[aria-pressed="true"] { background: var(--ink); color: var(--stock); cursor: default; }
+  .status button[data-status="in_progress"][aria-pressed="true"] { background: var(--active); color: var(--ink); }
+  .status button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+  section.sheet { margin-top: 16px; padding: 16px 20px 18px; }
+  h2 { margin: 0 0 10px; font-size: 11.5px; font-weight: 650; letter-spacing: .14em; color: var(--ink-muted); display: flex; gap: 8px; align-items: baseline; }
+  h2 .n { font: 600 12px var(--mono); letter-spacing: 0; }
+  .desc { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 72ch; line-height: 1.55; }
+  .none { margin: 0; color: var(--ink-muted); }
+
+  form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 14px; align-items: end; }
+  textarea {
+    min-height: 40px; max-height: 240px; resize: vertical; padding: 9px 11px; border-radius: 3px;
+    background: #fbfaf5; color: var(--ink); border: 1px solid var(--stock-rule); line-height: 1.4;
+  }
+  textarea::placeholder { color: var(--ink-muted); }
+  textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; border-color: transparent; }
+  form .btn { color: var(--ink); border-color: var(--ink); min-height: 40px; }
+  form .btn:hover:not(:disabled) { background: var(--ink); color: var(--stock); }
+
+  .timeline { list-style: none; margin: 0; padding: 0; }
+  .timeline .day { padding: 12px 0 6px; font: 600 11px var(--mono); letter-spacing: .06em; color: var(--ink-muted); text-transform: uppercase; }
+  .timeline li.ev {
+    display: grid; grid-template-columns: 64px 62px minmax(0, 1fr); gap: 10px; align-items: baseline;
+    padding: 7px 0; border-top: 1px solid var(--stock-rule);
+  }
+  .timeline .when { font: 12px var(--mono); font-variant-numeric: tabular-nums; color: var(--ink-muted); }
+  .timeline .kind { font: 600 10.5px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-muted); }
+  .timeline .kind.note { color: #153d73; }
+  .timeline .kind.status { color: var(--ink); }
+  .timeline .msg { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+  .timeline .tool .msg { font: 12.5px/1.45 var(--mono); color: #33393e; }
+  .timeline .note .msg { font-weight: 500; }
+
+  aside { position: sticky; top: 72px; background: var(--bay); border-radius: 3px; box-shadow: inset 0 0 0 1px var(--bay-rule); padding: 16px 18px 18px; }
+  aside h2 { color: var(--board-muted); }
+  dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; font-size: 13px; }
+  dt { color: var(--board-muted); }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  dd.mono { font: 12px var(--mono); }
+  aside .api { display: inline-block; margin-top: 16px; font: 12px var(--mono); color: var(--board-muted); }
+  aside .api:hover { color: var(--board-ink); }
+  .danger-zone { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--bay-rule); }
+  .danger-zone p { margin: 8px 0 0; font-size: 12px; color: var(--board-muted); }
+
+  .missing { grid-column: 1 / -1; padding: 40px 0; color: var(--board-muted); }
+  .missing a { color: var(--board-ink); }
+
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; padding: 14px 16px 32px; }
+    aside { position: static; }
+    .plate { grid-template-columns: 64px minmax(0, 1fr); }
+    .plate .num { font-size: 14px; }
+    .plate .head { padding: 14px 14px 16px; }
+    .status { display: grid; grid-template-columns: repeat(3, auto); width: 100%; }
+    .status button { padding: 7px 6px; letter-spacing: .06em; }
+    .timeline li.ev { grid-template-columns: 56px minmax(0, 1fr); }
+    .timeline .kind { grid-column: 2; grid-row: 1; }
+    .timeline .msg { grid-column: 1 / -1; }
+    .topbar { padding: 8px 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="back" href="/" id="back"><img src="/logo.svg" alt="" width="24" height="24"></a>
+  <span class="spacer"></span>
+  <span id="live" class="live">Offline</span>
+</div>
+<main id="main"></main>
+<script src="/app.js"></script>
+<script>
+const id = location.pathname.split("/").filter(Boolean).pop();
+const back = document.getElementById("back");
+back.prepend(icon("back"));
+back.append(document.createTextNode("Board"));
+let draft = "";
+
+const api = (method, path, body) => fetch("/api/tasks/" + id + path, {
+  method, headers: { "content-type": "application/json" }, body: body && JSON.stringify(body),
+});
+const time = iso => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+const day = iso => new Date(iso).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+
+function plate(t) {
+  const p = el("div", "sheet plate" + (t.status === "in_progress" ? " active" : ""));
+  const head = el("div", "head");
+  head.append(el("h1", null, t.title));
+  const who = el("div", "who");
+  who.append(el("b", null, t.agent || "unassigned"));
+  if (t.project) who.append(document.createTextNode(" · " + t.project));
+  head.append(who);
+  const status = el("div", "status");
+  status.setAttribute("role", "group");
+  status.setAttribute("aria-label", "Status");
+  for (const s of ["todo", "in_progress", "done"]) {
+    const b = el("button", null, STATUS_LABEL[s]);
+    b.type = "button";
+    b.dataset.status = s;
+    b.dataset.focus = "s-" + s;
+    b.setAttribute("aria-pressed", String(s === t.status));
+    b.addEventListener("click", async () => {
+      if (s === t.status) return;
+      await api("PATCH", "", { status: s });
+      load();
+    });
+    status.append(b);
+  }
+  head.append(status);
+  p.append(tintFor(el("div", "num", "#" + t.id), t.agent), head);
+  return p;
+}
+
+function timeline(t) {
+  const sec = el("section", "sheet");
+  const h = el("h2", null, "ACTIVITY ");
+  h.append(el("span", "n", String(t.events.length)));
+  const form = el("form");
+  const input = el("textarea");
+  input.placeholder = "Add a note";
+  input.setAttribute("aria-label", "Note");
+  input.rows = 1;
+  input.value = draft;
+  input.dataset.focus = "note";
+  input.addEventListener("input", () => { draft = input.value; });
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) form.requestSubmit();
+  });
+  const add = el("button", "btn", "Add note");
+  add.title = "Add note (⌘/Ctrl + Enter)";
+  form.append(input, add);
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!input.value.trim()) return;
+    add.disabled = true;
+    const res = await api("POST", "/events", { message: input.value });
+    add.disabled = false;
+    if (res.ok) { draft = ""; load(); }
+  });
+
+  const list = el("ol", "timeline");
+  let lastDay = "";
+  for (const e of [...t.events].reverse()) {
+    const d = day(e.created_at);
+    if (d !== lastDay) { list.append(el("li", "day", d)); lastDay = d; }
+    const li = el("li", "ev " + e.kind);
+    const when = el("time", "when", time(e.created_at));
+    when.dateTime = e.created_at;
+    li.append(when, el("span", "kind " + e.kind, e.kind), el("span", "msg", e.message));
+    list.append(li);
+  }
+  sec.append(h, form, list);
+  return sec;
+}
+
+function details(t) {
+  const side = el("aside");
+  side.append(el("h2", null, "DETAILS"));
+  const dl = el("dl");
+  const row = (k, v, mono) => { if (v) dl.append(el("dt", null, k), el("dd", mono ? "mono" : null, v)); };
+  row("Agent", t.agent);
+  row("Project", t.project);
+  row("Session", t.session_id, true);
+  row("Key", t.external_key, true);
+  row("Created", new Date(t.created_at).toLocaleString());
+  row("Updated", new Date(t.updated_at).toLocaleString());
+  side.append(dl);
+  const link = el("a", "api", "GET /api/tasks/" + t.id);
+  link.href = "/api/tasks/" + t.id;
+  side.append(link);
+
+  const zone = el("div", "danger-zone");
+  const del = el("button", "btn danger");
+  del.type = "button";
+  del.append(icon("trash"), document.createTextNode("Delete task"));
+  // The board performs the delete, with a few seconds to undo.
+  del.addEventListener("click", () => {
+    try { sessionStorage.setItem("stripboard.remove", String(t.id)); } catch { return; }
+    location.href = "/";
+  });
+  zone.append(del, el("p", null, "Removes the task and its timeline. You can undo for a few seconds on the board."));
+  side.append(zone);
+  return side;
+}
+
+function render(t) {
+  document.title = "#" + t.id + " " + t.title + " · Stripboard";
+  const left = el("div");
+  const desc = el("section", "sheet");
+  desc.append(el("h2", null, "DESCRIPTION"));
+  desc.append(t.description ? el("p", "desc", t.description) : el("p", "none", "No description."));
+  left.append(plate(t), desc, timeline(t));
+
+  const main = document.getElementById("main");
+  const focusKey = document.activeElement && document.activeElement.dataset.focus;
+  main.replaceChildren(left, details(t));
+  if (focusKey) main.querySelector(`[data-focus="${focusKey}"]`)?.focus();
+}
+
+async function load() {
+  const res = await api("GET", "").catch(() => null);
+  if (res && res.ok) return render(await res.json());
+  if (res && res.status === 404) {
+    document.title = "Task not found · Stripboard";
+    const p = el("p", "missing", "Task #" + id + " no longer exists. It may have been cleared from the board. ");
+    const a = el("a", null, "Back to the board");
+    a.href = "/";
+    p.append(a);
+    document.getElementById("main").replaceChildren(p);
+  }
+}
+
+load();
+connectLive(load);
+</script>
+</body>
+</html>

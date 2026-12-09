@@ -1,0 +1,131 @@
+/* Stripboard: flight-strip board. Shared tokens, shell, and controls. */
+:root {
+  /* The board: slate bays the strips sit in. */
+  --board: #2b3238;
+  --board-deep: #232a2f;
+  --bay: #323a41;
+  --bay-rule: #3d464e;
+  --board-ink: #e8e6df;
+  --board-muted: #a3acb3;
+  --control-rule: #4a545c;
+
+  /* Strip stock: the paper every task is printed on. */
+  --stock: #f4f1e8;
+  --stock-done: #dcd8cd;
+  --stock-rule: #d3cdbd;
+  --ink: #1d2226;
+  --ink-muted: #5c6166;
+  --ink-done: #4a4f54;
+
+  /* State. Amber belongs to in-progress work and nothing else. */
+  --active: #e3b23c;
+  --active-ink: #7a5508;
+  --live: #8fd1ad;
+  --danger: #c4453c;
+  --danger-ink: #ffffff;
+  --focus: #9cc3ff;
+
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { background: var(--board); }
+body {
+  margin: 0;
+  background: var(--board);
+  color: var(--board-ink);
+  font: 14px/1.4 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--active); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+a { color: inherit; text-underline-offset: 3px; }
+
+/* Scrollbars, themed from the board. */
+* { scrollbar-width: thin; scrollbar-color: var(--control-rule) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--control-rule); border-radius: 5px; border: 2px solid var(--bay); }
+::-webkit-scrollbar-track { background: transparent; }
+
+.icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Top bar. */
+.topbar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  min-height: 52px; padding: 8px 24px;
+  background: var(--board-deep); border-bottom: 1px solid var(--bay-rule);
+}
+.topbar .name { display: inline-flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 650; letter-spacing: .01em; margin: 0 10px 0 0; color: inherit; text-decoration: none; }
+.topbar .name img { width: 24px; height: 24px; display: block; }
+.topbar .filters { display: flex; gap: 10px; }
+.topbar .spacer { flex: 1; }
+.back {
+  display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+  color: var(--board-ink); font-weight: 600; padding: 6px 8px 6px 4px; border-radius: 4px;
+}
+.back:hover { background: var(--bay); }
+
+.live { display: inline-flex; align-items: center; gap: 7px; font: 12px var(--mono); color: var(--board-muted); }
+.live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--board-muted); }
+.live.on { color: var(--live); }
+.live.on::before { background: var(--live); box-shadow: 0 0 0 3px rgba(143, 209, 173, .18); }
+
+/* Controls. */
+button, select, input, textarea { font: inherit; color: inherit; }
+.select {
+  appearance: none; -webkit-appearance: none;
+  background: var(--board-deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%23a3acb3' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 8px center / 14px;
+  border: 1px solid var(--control-rule); border-radius: 4px;
+  padding: 5px 30px 5px 10px; color: var(--board-ink); font-size: 13px; cursor: pointer;
+}
+.select:hover { border-color: var(--board-muted); }
+.select.set { border-color: var(--board-ink); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 30px; padding: 4px 11px; border-radius: 4px; cursor: pointer;
+  font-size: 12.5px; font-weight: 600; letter-spacing: .02em;
+  background: transparent; color: var(--board-ink); border: 1px solid var(--control-rule);
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.btn:hover:not(:disabled) { border-color: var(--board-ink); background: rgba(255, 255, 255, .04); }
+.btn:active:not(:disabled) { background: rgba(255, 255, 255, .08); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.danger:hover:not(:disabled) { background: var(--danger); border-color: var(--danger); color: var(--danger-ink); }
+
+/* The number field: printed in the agent's strip colour. */
+.num {
+  font: 600 12.5px/1 var(--mono); font-variant-numeric: tabular-nums;
+  background: var(--tint, #e2e4e6); color: var(--tint-ink, #3d4449);
+}
+
+/* Undo toast. */
+.toast {
+  position: fixed; left: 50%; bottom: 24px; z-index: 20;
+  display: flex; align-items: center; gap: 14px; overflow: hidden;
+  max-width: calc(100vw - 32px); padding: 10px 10px 10px 16px;
+  background: var(--stock); color: var(--ink); border-radius: 4px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .35), 0 2px 6px rgba(0, 0, 0, .25);
+  transform: translate(-50%, 0); transition: transform .25s var(--ease-out), opacity .2s;
+}
+.toast[hidden] {
+  display: flex; opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, 16px);
+  transition: transform .25s var(--ease-out), opacity .2s, visibility 0s .25s;
+}
+.toast .msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast .btn { color: var(--ink); border-color: var(--stock-rule); }
+.toast .btn:hover:not(:disabled) { border-color: var(--ink); background: rgba(0, 0, 0, .04); }
+.toast .fuse {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--ink-muted);
+  transform-origin: left; transform: scaleX(0);
+}
+.toast.error { background: var(--danger); color: var(--danger-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
+}

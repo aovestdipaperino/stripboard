@@ -1,0 +1,98 @@
+<img src="assets/logo.svg" alt="" width="64">
+
+# Stripboard
+
+Stripboard is a small Rust server hosting a Kanban board (TO-DO / IN-PROGRESS / DONE) that AI
+agents update through HTTP, hooks, and skills. Every task links to its own detail
+dashboard with description, metadata, and an activity timeline.
+
+**Instructions for your agent on how to install it:** tell your agent to *"install Stripboard by following [INSTALL.md](INSTALL.md)"*.
+
+Prebuilt binaries for macOS, Linux, and Windows (x86_64 and ARM64) are attached to each
+[release](../../releases).
+
+## Run
+
+```bash
+cargo run --release -- --addr 127.0.0.1:7878 --db stripboard.db
+# open http://127.0.0.1:7878
+```
+
+| Flag           | Env                 | Default              |
+|----------------|---------------------|----------------------|
+| `--addr`       | `STRIPBOARD_ADDR`       | `127.0.0.1:7878`     |
+| `--db`         | `STRIPBOARD_DB`         | `stripboard.db` (SQLite) |
+| `--public-url` | `STRIPBOARD_PUBLIC_URL` | `http://<addr>`      |
+
+`--public-url` sets the prefix of the `url` field returned for each task, so set it
+when the board sits behind a proxy or is shared over the network.
+
+## Web UI
+
+* `/` is the board. It updates live over server-sent events, can be filtered by
+  project and agent, and accepts drag-and-drop between columns. In-progress cards
+  show the agent's latest action. Finished cards can be removed one at a time, or
+  all at once with **Clear all** on the DONE column; both can be undone for six
+  seconds (Undo button, or ⌘/Ctrl+Z).
+* `/tasks/{id}` is the task dashboard: status buttons, description, details
+  (agent, project, session, key), the activity timeline, and a note box.
+
+## API
+
+| Method   | Path                     | Purpose                                                               |
+|----------|--------------------------|-----------------------------------------------------------------------|
+| `POST`   | `/api/tasks`             | Create; upsert if `external_key` already exists (201 / 200)           |
+| `GET`    | `/api/tasks`             | List; filters `status`, `project`, `agent`, `session_id`              |
+| `GET`    | `/api/tasks/{id}`        | Task with its full timeline                                           |
+| `PATCH`  | `/api/tasks/{id}`        | Change `title`, `description`, `status`, `agent`; optional `note`     |
+| `DELETE` | `/api/tasks/{id}`        | Delete the task and its timeline                                      |
+| `POST`   | `/api/tasks/delete`      | Delete several tasks: `{"ids": [1, 2]}` → `{"deleted": n}`            |
+| `POST`   | `/api/tasks/{id}/events` | Append `{message, kind?}` to the timeline                             |
+| `POST`   | `/api/hooks/claude-code` | Takes a raw Claude Code hook payload                                  |
+| `GET`    | `/api/stream`            | SSE stream that emits `changed` on every mutation                     |
+
+The status field accepts `todo`, `in_progress`, and `done`, plus lenient synonyms
+(`pending`, `IN-PROGRESS`, `completed`, …). Errors come back as `{"error": "..."}`.
+
+```bash
+curl -s -X POST localhost:7878/api/tasks -H 'content-type: application/json' \
+  -d '{"title":"Add retry","agent":"codex","project":"api","external_key":"codex:api:retry"}'
+curl -s -X PATCH localhost:7878/api/tasks/1 -H 'content-type: application/json' \
+  -d '{"status":"done","note":"Merged in #42"}'
+```
+
+## Claude Code integration
+
+**Hook (automatic tracking).** Merge `integrations/claude-code/settings.json` into
+`~/.claude/settings.json` (or a project's `.claude/settings.json`). It forwards
+`UserPromptSubmit`, `PostToolUse` and `Stop` payloads to the server. The hooks run
+asynchronously with a 2 s timeout and ignore failures, so they never block the agent.
+
+* Every prompt becomes an IN-PROGRESS card that moves to DONE when Claude stops
+  responding.
+* `TodoWrite` todos and `TaskCreate`/`TaskUpdate` tasks become cards, keyed per
+  session, so updates move cards between columns instead of duplicating them.
+* Every other tool call (`Bash: cargo test`, `Edit: src/lib.rs`, …) is appended
+  to the timeline of the session's in-progress cards, so the dashboard shows
+  what the agent actually did.
+* Each hook call is logged (`hook received event=… applied=…`), which helps when
+  checking whether hooks reach the server.
+
+**Skill (deliberate tracking).** Copy `integrations/claude-code/skills/stripboard` to
+`~/.claude/skills/`. It teaches the agent the API and when to create, move, and
+annotate tasks, and to share each task's dashboard link.
+
+Other agents (Codex, Cursor, scripts, CI) can use the same `curl` calls. The API
+needs nothing specific to Claude Code.
+
+## Development
+
+```bash
+cargo test
+cargo clippy --all-targets -- -W clippy::pedantic
+```
+
+Layout: `src/model.rs` (types), `src/store.rs` (SQLite), `src/hooks.rs` (maps hook
+payloads to board actions), `src/api.rs` (routes), `assets/` (UI, embedded in the
+binary at compile time). Product and design context for UI work live in
+`PRODUCT.md`, `DESIGN.md`, and `.impeccable/`.
