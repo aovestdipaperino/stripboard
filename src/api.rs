@@ -67,6 +67,32 @@ impl AppState {
     }
 }
 
+/// How often the watchdog sweeps the board for silent sessions.
+const WATCHDOG_INTERVAL: Duration = Duration::from_secs(60);
+
+/// Starts the watchdog that releases cards of sessions silent for `stale_after`.
+///
+/// Sessions that never send `Stop` (killed processes, headless `claude -p` runs)
+/// would otherwise leave their cards in progress forever. See
+/// [`Store::release_stale`] for what a release does.
+pub fn spawn_watchdog(state: AppState, stale_after: Duration) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        let mut ticks = tokio::time::interval(WATCHDOG_INTERVAL);
+        ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            ticks.tick().await;
+            match state.run(move |s| s.release_stale(stale_after, chrono::Utc::now())).await {
+                Ok(0) => {}
+                Ok(released) => {
+                    tracing::info!(released, "watchdog released stale session cards");
+                    state.notify();
+                }
+                Err(e) => tracing::warn!(error = ?e, "watchdog sweep failed"),
+            }
+        }
+    })
+}
+
 /// Builds the application router.
 pub fn router(state: AppState) -> Router {
     Router::new()

@@ -13,6 +13,7 @@ mod store;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 use clap::Parser;
@@ -37,6 +38,10 @@ struct Args {
     /// Public base URL used in task links; defaults to `http://<addr>`.
     #[arg(long, env = "STRIPBOARD_PUBLIC_URL")]
     public_url: Option<String>,
+
+    /// Minutes of silence after which a session's in-progress cards are released; 0 disables.
+    #[arg(long, env = "STRIPBOARD_STALE_AFTER", default_value_t = 30, value_name = "MINUTES")]
+    stale_after: u64,
 }
 
 #[tokio::main]
@@ -48,7 +53,11 @@ async fn main() -> Result<()> {
     let args = Args::parse();
     let store = store::Store::open(&args.db)?;
     let base_url = args.public_url.unwrap_or_else(|| format!("http://{}", args.addr));
-    let app = api::router(api::AppState::new(store, &base_url));
+    let state = api::AppState::new(store, &base_url);
+    if args.stale_after > 0 {
+        api::spawn_watchdog(state.clone(), Duration::from_secs(args.stale_after.saturating_mul(60)));
+    }
+    let app = api::router(state);
 
     let listener = tokio::net::TcpListener::bind(args.addr).await.with_context(|| format!("binding {}", args.addr))?;
     tracing::info!(board = %base_url, db = %args.db.display(), "stripboard listening");

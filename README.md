@@ -23,9 +23,17 @@ cargo run --release -- --addr 127.0.0.1:7878 --db stripboard.db
 | `--addr`       | `STRIPBOARD_ADDR`       | `127.0.0.1:7878`     |
 | `--db`         | `STRIPBOARD_DB`         | `stripboard.db` (SQLite) |
 | `--public-url` | `STRIPBOARD_PUBLIC_URL` | `http://<addr>`      |
+| `--stale-after` | `STRIPBOARD_STALE_AFTER` | `30` (minutes; `0` disables) |
 
 `--public-url` sets the prefix of the `url` field returned for each task, so set it
 when the board sits behind a proxy or is shared over the network.
+
+`--stale-after` drives the watchdog. Once a minute it releases in-progress cards
+written by hooks whose session has been silent for that many minutes: prompt cards
+move to DONE, todo and task cards go back to TO-DO, and each gets a timeline note.
+Every tool call refreshes a session's cards, so silence means the session ended
+without a `Stop` (a killed process, a headless `claude -p` run). Cards created
+through the API are never touched.
 
 ## Web UI
 
@@ -65,11 +73,12 @@ curl -s -X PATCH localhost:7878/api/tasks/1 -H 'content-type: application/json' 
 
 **Hook (automatic tracking).** Merge `integrations/claude-code/settings.json` into
 `~/.claude/settings.json` (or a project's `.claude/settings.json`). It forwards
-`UserPromptSubmit`, `PostToolUse` and `Stop` payloads to the server. The hooks run
+`UserPromptSubmit`, `PostToolUse`, `Stop` and `SessionEnd` payloads to the server. The hooks run
 asynchronously with a 2 s timeout and ignore failures, so they never block the agent.
 
 * Every prompt becomes an IN-PROGRESS card that moves to DONE when Claude stops
-  responding.
+  responding or the session ends. Sessions that vanish without either are
+  cleaned up by the watchdog (see `--stale-after`).
 * `TodoWrite` todos and `TaskCreate`/`TaskUpdate` tasks become cards, keyed per
   session, so updates move cards between columns instead of duplicating them.
 * Every other tool call (`Bash: cargo test`, `Edit: src/lib.rs`, …) is appended

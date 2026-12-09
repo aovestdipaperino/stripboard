@@ -7,9 +7,10 @@
 
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
+use std::time::Duration;
 
 use anyhow::{Context, Result};
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::model::{Event, NewEvent, NewTask, Status, Task, TaskDetail, TaskFilter, TaskId, TaskPatch};
@@ -263,6 +264,55 @@ impl Store {
             .query_row(&format!("SELECT {TASK_COLUMNS} FROM tasks WHERE external_key = ?1"), [key], task_from_row)
             .optional()?)
     }
+
+    /// Releases hook cards whose session has been silent for `stale_after`.
+    ///
+    /// Only in-progress cards written by a hook (keyed `{agent}:{session}:...`)
+    /// are considered; cards created through the API are never touched. Every
+    /// tool call refreshes a session's in-progress cards, so a card idle past
+    /// the threshold belongs to a session that ended without a `Stop` hook.
+    /// Prompt cards move to done; todo and task cards go back to the to-do
+    /// column, since their work may be unfinished. Each release leaves a note
+    /// on the card's timeline. Returns the number of cards released.
+    ///
+    /// # Errors
+    /// Fails on database errors, or if `stale_after` is too large to subtract from `now`.
+    pub fn release_stale(&self, stale_after: Duration, now: DateTime<Utc>) -> Result<usize> {
+        let cutoff = chrono::Duration::from_std(stale_after)
+            .ok()
+            .and_then(|d| now.checked_sub_signed(d))
+            .context("stale-after duration out of range")?;
+        let candidates = {
+            let conn = self.conn();
+            let mut stmt = conn.prepare(&format!(
+                "SELECT {TASK_COLUMNS} FROM tasks
+                 WHERE status = ?1 AND session_id IS NOT NULL AND agent IS NOT NULL
+                   AND external_key IS NOT NULL AND updated_at < ?2"
+            ))?;
+            stmt.query_map(params![Status::InProgress.as_str(), cutoff], task_from_row)?
+                .collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        let minutes = stale_after.as_secs() / 60;
+        let mut released = 0;
+        for task in candidates {
+            let (Some(agent), Some(session), Some(key)) = (&task.agent, &task.session_id, &task.external_key) else {
+                continue;
+            };
+            let Some(kind) = key.strip_prefix(&format!("{agent}:{session}:")) else {
+                continue;
+            };
+            let status = if kind.starts_with("prompt:") { Status::Done } else { Status::Todo };
+            let patch = TaskPatch {
+                status: Some(status),
+                note: Some(format!("Released by the watchdog: no activity from the session for {minutes} min")),
+                ..TaskPatch::default()
+            };
+            if self.update(task.id, &patch)?.is_some() {
+                released += 1;
+            }
+        }
+        Ok(released)
+    }
 }
 
 fn fetch_task(conn: &Connection, id: TaskId) -> Result<Option<Task>> {
@@ -398,5 +448,46 @@ mod tests {
         let listed = store.list(&TaskFilter::default()).unwrap();
         assert_eq!(listed[0].last_activity.as_deref(), Some("Bash: cargo test"));
         assert!(store.detail(id).unwrap().unwrap().task.last_activity.is_none());
+    }
+
+    fn session_card(key: &str, status: Status) -> NewTask {
+        NewTask {
+            title: key.to_owned(),
+            status: Some(status),
+            agent: Some("claude-code".into()),
+            session_id: Some("s1".into()),
+            external_key: Some(format!("claude-code:s1:{key}")),
+            ..NewTask::default()
+        }
+    }
+
+    #[test]
+    fn watchdog_releases_only_silent_hook_cards() {
+        let store = Store::open_in_memory().unwrap();
+        let prompt = store.upsert(&session_card("prompt:fix it", Status::InProgress)).unwrap().task.id;
+        let todo = store.upsert(&session_card("todo:write tests", Status::InProgress)).unwrap().task.id;
+        let waiting = store.upsert(&session_card("todo:later", Status::Todo)).unwrap().task.id;
+        let mut manual = new_task("deploy");
+        manual.status = Some(Status::InProgress);
+        manual.external_key = Some("ci:deploy".into());
+        let manual = store.upsert(&manual).unwrap().task.id;
+        let stale_after = Duration::from_mins(30);
+
+        // Nothing is stale yet.
+        assert_eq!(store.release_stale(stale_after, Utc::now()).unwrap(), 0);
+
+        let later = Utc::now() + chrono::Duration::minutes(31);
+        assert_eq!(store.release_stale(stale_after, later).unwrap(), 2);
+        let status = |id| store.detail(id).unwrap().unwrap().task.status;
+        assert_eq!(status(prompt), Status::Done);
+        assert_eq!(status(todo), Status::Todo);
+        assert_eq!(status(waiting), Status::Todo);
+        assert_eq!(status(manual), Status::InProgress);
+
+        let events = store.detail(prompt).unwrap().unwrap().events;
+        assert!(events.iter().any(|e| e.kind == "note" && e.message.contains("watchdog")));
+
+        // A second sweep finds nothing left to release.
+        assert_eq!(store.release_stale(stale_after, later).unwrap(), 0);
     }
 }
