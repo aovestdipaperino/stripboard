@@ -100,6 +100,16 @@ other's cards even when they report the same session id.
 Other agents (Codex, Cursor, scripts, CI) can use the same `curl` calls. The API
 needs nothing specific to Claude Code.
 
+## OpenCode integration
+
+**Plugin and skill.** [integrations/opencode/README.md](integrations/opencode/README.md)
+installs both globally under `~/.config/opencode`. The plugin forwards prompts,
+tool calls and execution ends to `/api/hooks/opencode`, so every session appears
+as agent `opencode`: prompts become IN-PROGRESS cards, `todowrite` todos become
+cards that move between columns, other tools append to the timeline, and the
+session's prompt cards move to DONE when a run finishes. The skill teaches the
+agent when and how to use the board directly.
+
 ## Development
 
 ```bash
