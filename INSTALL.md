@@ -67,6 +67,12 @@ register a service without asking. Verify with `curl -s http://127.0.0.1:7878/he
 3. If the server is not on `http://127.0.0.1:7878`, set `STRIPBOARD_URL` in the
    environment Claude Code runs in.
 
+## 3b. Connect OpenCode (if the user runs it)
+
+Follow `integrations/opencode/README.md`. It installs a global plugin that reports
+prompts, tool calls and turn ends to `/api/hooks/opencode`, and a global skill that
+teaches the agent the board API.
+
 Other agents need no setup: they use the HTTP API described in the README.
 
 ## 4. Finish
