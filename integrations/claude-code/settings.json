@@ -1,5 +1,17 @@
 {
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "async": true,
+            "command": "curl -s -m 2 -X POST -H 'content-type: application/json' --data-binary @- \"${STRIPBOARD_URL:-http://127.0.0.1:7878}/api/hooks/claude-code\" >/dev/null 2>&1 || true"
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "*",
@@ -8,6 +20,18 @@
             "type": "command",
             "command": "curl -s -m 2 -X POST -H 'content-type: application/json' --data-binary @- \"${STRIPBOARD_URL:-http://127.0.0.1:7878}/api/hooks/claude-code\" >/dev/null 2>&1 || true",
             "async": true
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "async": true,
+            "command": "curl -s -m 2 -X POST -H 'content-type: application/json' --data-binary @- \"${STRIPBOARD_URL:-http://127.0.0.1:7878}/api/hooks/claude-code\" >/dev/null 2>&1 || true"
           }
         ]
       }

@@ -24,6 +24,7 @@ cargo run --release -- --addr 127.0.0.1:7878 --db stripboard.db
 | `--db`         | `STRIPBOARD_DB`         | `stripboard.db` (SQLite) |
 | `--public-url` | `STRIPBOARD_PUBLIC_URL` | `http://<addr>`      |
 | `--stale-after` | `STRIPBOARD_STALE_AFTER` | `30` (minutes; `0` disables) |
+| `--max-call`   | `STRIPBOARD_MAX_CALL`     | `120` (minutes; `0` disables) |
 
 `--public-url` sets the prefix of the `url` field returned for each task, so set it
 when the board sits behind a proxy or is shared over the network.
@@ -32,8 +33,10 @@ when the board sits behind a proxy or is shared over the network.
 written by hooks whose session has been silent for that many minutes: prompt cards
 move to DONE, todo and task cards go back to TO-DO, and each gets a timeline note.
 Every tool call refreshes a session's cards, so silence means the session ended
-without a `Stop` (a killed process, a headless `claude -p` run). Cards created
-through the API are never touched.
+without a `Stop` (a killed process, a headless `claude -p` run). A session with a
+tool call still open is not silent, since a long command sends nothing until it
+returns; `--max-call` caps how long one open call counts. Cards created through
+the API are never touched.
 
 ## Web UI
 
@@ -73,12 +76,19 @@ curl -s -X PATCH localhost:7878/api/tasks/1 -H 'content-type: application/json' 
 
 **Hook (automatic tracking).** Merge `integrations/claude-code/settings.json` into
 `~/.claude/settings.json` (or a project's `.claude/settings.json`). It forwards
-`UserPromptSubmit`, `PostToolUse`, `Stop` and `SessionEnd` payloads to the server. The hooks run
+`UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `Stop` and
+`SessionEnd` payloads to the server. The hooks run
 asynchronously with a 2 s timeout and ignore failures, so they never block the agent.
 
 * Every prompt becomes an IN-PROGRESS card that moves to DONE when Claude stops
   responding or the session ends. Sessions that vanish without either are
   cleaned up by the watchdog (see `--stale-after`).
+* A session inside a tool call is busy, not silent. `PreToolUse` opens a record of
+  the call and `PostToolUse` closes it, matched by `tool_use_id`, and the watchdog
+  leaves a session with an open call alone, so a 40-minute test run keeps its cards.
+  A `run_in_background` call stays open until the session ends. `--max-call`
+  (default 120 minutes) bounds how long one open call protects a session, so a
+  session killed mid-call is still cleaned up.
 * `TodoWrite` todos and `TaskCreate`/`TaskUpdate` tasks become cards, keyed per
   session, so updates move cards between columns instead of duplicating them.
 * Every other tool call (`Bash: cargo test`, `Edit: src/lib.rs`, …) is appended

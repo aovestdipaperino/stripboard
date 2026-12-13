@@ -42,6 +42,14 @@ struct Args {
     /// Minutes of silence after which a session's in-progress cards are released; 0 disables.
     #[arg(long, env = "STRIPBOARD_STALE_AFTER", default_value_t = 30, value_name = "MINUTES")]
     stale_after: u64,
+
+    /// Minutes a single tool call may run before its session counts as silent again; 0 disables.
+    ///
+    /// A session inside a tool call sends no hook until the call returns, so a
+    /// long test run is busy, not gone. This bounds how long a session killed
+    /// mid-call keeps its cards.
+    #[arg(long, env = "STRIPBOARD_MAX_CALL", default_value_t = 120, value_name = "MINUTES")]
+    max_call: u64,
 }
 
 #[tokio::main]
@@ -55,7 +63,11 @@ async fn main() -> Result<()> {
     let base_url = args.public_url.unwrap_or_else(|| format!("http://{}", args.addr));
     let state = api::AppState::new(store, &base_url);
     if args.stale_after > 0 {
-        api::spawn_watchdog(state.clone(), Duration::from_secs(args.stale_after.saturating_mul(60)));
+        api::spawn_watchdog(
+            state.clone(),
+            Duration::from_secs(args.stale_after.saturating_mul(60)),
+            Duration::from_secs(args.max_call.saturating_mul(60)),
+        );
     }
     let app = api::router(state);
 

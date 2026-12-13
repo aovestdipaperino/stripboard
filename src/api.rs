@@ -73,15 +73,16 @@ const WATCHDOG_INTERVAL: Duration = Duration::from_secs(60);
 /// Starts the watchdog that releases cards of sessions silent for `stale_after`.
 ///
 /// Sessions that never send `Stop` (killed processes, headless `claude -p` runs)
-/// would otherwise leave their cards in progress forever. See
+/// would otherwise leave their cards in progress forever. A session inside a
+/// tool call open for less than `max_call` is not silent. See
 /// [`Store::release_stale`] for what a release does.
-pub fn spawn_watchdog(state: AppState, stale_after: Duration) -> tokio::task::JoinHandle<()> {
+pub fn spawn_watchdog(state: AppState, stale_after: Duration, max_call: Duration) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let mut ticks = tokio::time::interval(WATCHDOG_INTERVAL);
         ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
             ticks.tick().await;
-            match state.run(move |s| s.release_stale(stale_after, chrono::Utc::now())).await {
+            match state.run(move |s| s.release_stale(stale_after, max_call, chrono::Utc::now())).await {
                 Ok(0) => {}
                 Ok(released) => {
                     tracing::info!(released, "watchdog released stale session cards");
@@ -285,6 +286,16 @@ fn apply_hook_actions(store: &Store, actions: Vec<HookAction>) -> anyhow::Result
                     store.add_event(task.id, &event)?;
                     applied += 1;
                 }
+            }
+            // Call records change no card, so they do not count as applied.
+            HookAction::CallStarted { agent, session_id, call_id, summary } => {
+                store.call_started(&agent, &session_id, &call_id, &summary)?;
+            }
+            HookAction::CallEnded { agent, session_id, call_id, summary, background } => {
+                store.call_ended(&agent, &session_id, &call_id, &summary, background)?;
+            }
+            HookAction::CloseCalls { agent, session_id, include_background } => {
+                store.close_calls(&agent, &session_id, include_background)?;
             }
             HookAction::FinishPrompts { agent, session_id } => {
                 let prefix = hooks::prompt_key_prefix(&agent, &session_id);

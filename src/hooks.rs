@@ -1,7 +1,7 @@
 // Rust guideline compliant 2025-10-17
 //! Translation of raw Claude Code hook payloads into board actions.
 //!
-//! `UserPromptSubmit`, `PostToolUse` and `Stop` hooks can pipe their stdin
+//! `UserPromptSubmit`, `PreToolUse`, `PostToolUse` and `Stop` hooks can pipe their stdin
 //! straight to `POST /api/hooks/{agent}` (e.g. `/api/hooks/claude-code`); the
 //! path segment names the agent recorded on the cards. Payloads are mapped as follows:
 //!
@@ -14,6 +14,11 @@
 //!   session and task id.
 //! * Any other tool: a one-line summary is appended to the timeline of every
 //!   card of that session that is currently in progress.
+//! * `PreToolUse` / `PostToolUse` / `PostToolUseFailure`: open and close a
+//!   record of the call, keyed by `tool_use_id`, so the watchdog can tell a
+//!   session running one long command from a session that has gone away. A
+//!   call made with `run_in_background` stays open after its `PostToolUse`,
+//!   until the session ends or the call outlives the watchdog's limit.
 
 use std::path::Path;
 
@@ -43,6 +48,9 @@ pub struct HookPayload {
     /// Tool that was used, for tool hooks.
     #[serde(default)]
     pub tool_name: Option<String>,
+    /// Identifier pairing a tool call's `PreToolUse` with its `PostToolUse`.
+    #[serde(default)]
+    pub tool_use_id: Option<String>,
     /// Tool arguments.
     #[serde(default)]
     pub tool_input: Value,
@@ -75,6 +83,39 @@ pub enum HookAction {
         /// One-line summary.
         message: String,
     },
+    /// Record that a tool call started and has not finished yet.
+    CallStarted {
+        /// Agent making the call.
+        agent: String,
+        /// Session making the call.
+        session_id: String,
+        /// The call's `tool_use_id`.
+        call_id: String,
+        /// One-line summary of the call.
+        summary: String,
+    },
+    /// Record that a tool call returned. A background call stays open.
+    CallEnded {
+        /// Agent that made the call.
+        agent: String,
+        /// Session that made the call.
+        session_id: String,
+        /// The call's `tool_use_id`.
+        call_id: String,
+        /// One-line summary of the call.
+        summary: String,
+        /// `true` when the call started work that keeps running (`run_in_background`).
+        background: bool,
+    },
+    /// Close the session's open calls: the agent is no longer inside a tool call.
+    CloseCalls {
+        /// Agent whose calls are closed.
+        agent: String,
+        /// Session whose calls are closed.
+        session_id: String,
+        /// Also close calls left running in the background (the session ended).
+        include_background: bool,
+    },
     /// Move the agent's in-progress prompt cards of the session to done.
     FinishPrompts {
         /// Agent whose prompt cards are finished.
@@ -103,26 +144,93 @@ pub fn actions(agent: &str, payload: &HookPayload) -> Vec<HookAction> {
     let base =
         NewTask { agent: Some(agent.to_owned()), session_id: Some(session.clone()), project, ..NewTask::default() };
 
+    let close = |include_background| HookAction::CloseCalls {
+        agent: agent.to_owned(),
+        session_id: session.clone(),
+        include_background,
+    };
+    let call_id = payload.tool_use_id.clone().filter(|id| !id.is_empty());
+    let tool = payload.tool_name.as_deref().unwrap_or("tool");
+    let mut leading = Vec::new();
     match payload.hook_event_name.as_deref() {
         Some("UserPromptSubmit") => {
             let Some(prompt) = payload.prompt.as_deref().map(str::trim).filter(|p| !p.is_empty()) else {
-                return Vec::new();
+                return vec![close(false)];
             };
             let first_line = prompt.lines().find(|l| !l.trim().is_empty()).unwrap_or(prompt).trim();
-            return vec![HookAction::Upsert(NewTask {
-                title: truncate(first_line, TITLE_LIMIT),
-                description: Some(prompt.to_owned()),
-                status: Some(Status::InProgress),
-                external_key: Some(format!("{}{prompt}", prompt_key_prefix(agent, &session))),
-                ..base
-            })];
+            // A prompt means the agent was idle, so no foreground call is still running.
+            return vec![
+                close(false),
+                HookAction::Upsert(NewTask {
+                    title: truncate(first_line, TITLE_LIMIT),
+                    description: Some(prompt.to_owned()),
+                    status: Some(Status::InProgress),
+                    external_key: Some(format!("{}{prompt}", prompt_key_prefix(agent, &session))),
+                    ..base
+                }),
+            ];
         }
-        Some("Stop" | "SessionEnd") => {
-            return vec![HookAction::FinishPrompts { agent: agent.to_owned(), session_id: session }];
+        Some("Stop") => {
+            return vec![
+                HookAction::FinishPrompts { agent: agent.to_owned(), session_id: session.clone() },
+                close(false),
+            ];
         }
-        Some("PostToolUse") | None => {}
+        Some("SessionEnd") => {
+            return vec![
+                HookAction::FinishPrompts { agent: agent.to_owned(), session_id: session.clone() },
+                close(true),
+            ];
+        }
+        Some("PreToolUse") => {
+            return call_id
+                .map(|call_id| HookAction::CallStarted {
+                    agent: agent.to_owned(),
+                    session_id: session,
+                    call_id,
+                    summary: summarize(tool, &payload.tool_input),
+                })
+                .into_iter()
+                .collect();
+        }
+        Some("PostToolUseFailure") => {
+            let summary = summarize(tool, &payload.tool_input);
+            let mut out: Vec<HookAction> = call_id
+                .map(|call_id| HookAction::CallEnded {
+                    agent: agent.to_owned(),
+                    session_id: session.clone(),
+                    call_id,
+                    summary: summary.clone(),
+                    background: false,
+                })
+                .into_iter()
+                .collect();
+            out.push(HookAction::Activity {
+                agent: agent.to_owned(),
+                session_id: session,
+                message: truncate(&format!("{summary} (failed)"), SUMMARY_LIMIT),
+            });
+            return out;
+        }
+        Some("PostToolUse") | None => {
+            if let Some(call_id) = call_id {
+                leading.push(HookAction::CallEnded {
+                    agent: agent.to_owned(),
+                    session_id: session.clone(),
+                    call_id,
+                    summary: summarize(tool, &payload.tool_input),
+                    background: payload.tool_input["run_in_background"].as_bool() == Some(true),
+                });
+            }
+        }
         Some(_) => return Vec::new(),
     }
+    leading.extend(tool_actions(agent, &session, payload, base));
+    leading
+}
+
+/// Maps a finished tool call to the card changes it implies.
+fn tool_actions(agent: &str, session: &str, payload: &HookPayload, base: NewTask) -> Vec<HookAction> {
     let input = &payload.tool_input;
     match payload.tool_name.as_deref() {
         Some("TodoWrite") => input["todos"]
@@ -174,9 +282,11 @@ pub fn actions(agent: &str, payload: &HookPayload) -> Vec<HookAction> {
             vec![HookAction::Patch { key: format!("{agent}:{session}:task:{id}"), patch }]
         }
         Some("TaskList" | "TaskGet") | None => Vec::new(),
-        Some(tool) => {
-            vec![HookAction::Activity { agent: agent.to_owned(), session_id: session, message: summarize(tool, input) }]
-        }
+        Some(tool) => vec![HookAction::Activity {
+            agent: agent.to_owned(),
+            session_id: session.to_owned(),
+            message: summarize(tool, input),
+        }],
     }
 }
 
@@ -303,7 +413,10 @@ mod tests {
             "prompt": "\n  describe what does this code do\nand be brief"
         }));
         let actions = actions(AGENT, &p);
-        let [HookAction::Upsert(task)] = actions.as_slice() else { panic!("expected upsert") };
+        let [HookAction::CloseCalls { include_background: false, .. }, HookAction::Upsert(task)] = actions.as_slice()
+        else {
+            panic!("expected close and upsert")
+        };
         assert_eq!(task.title, "describe what does this code do");
         assert_eq!(task.status, Some(Status::InProgress));
         assert!(task.external_key.as_deref().unwrap().starts_with(&prompt_key_prefix(AGENT, "s1")));
@@ -312,7 +425,13 @@ mod tests {
     #[test]
     fn stop_finishes_prompts_and_other_events_are_ignored() {
         let stop = payload(json!({"hook_event_name": "Stop", "session_id": "s1"}));
-        assert_eq!(actions(AGENT, &stop), [HookAction::FinishPrompts { agent: AGENT.into(), session_id: "s1".into() }]);
+        assert_eq!(
+            actions(AGENT, &stop),
+            [
+                HookAction::FinishPrompts { agent: AGENT.into(), session_id: "s1".into() },
+                HookAction::CloseCalls { agent: AGENT.into(), session_id: "s1".into(), include_background: false },
+            ]
+        );
         let other = payload(json!({"hook_event_name": "Notification", "session_id": "s1"}));
         assert_eq!(actions(AGENT, &other), []);
     }
@@ -325,13 +444,71 @@ mod tests {
             "prompt": "fix the build"
         }));
         let actions = actions("plank", &p);
-        let [HookAction::Upsert(task)] = actions.as_slice() else { panic!("expected upsert") };
+        let [_, HookAction::Upsert(task)] = actions.as_slice() else { panic!("expected upsert") };
         assert_eq!(task.agent.as_deref(), Some("plank"));
         assert_eq!(task.external_key.as_deref(), Some("plank:s1:prompt:fix the build"));
         let stop = payload(json!({"hook_event_name": "Stop", "session_id": "s1"}));
         assert_eq!(
-            super::actions("agy", &stop),
-            [HookAction::FinishPrompts { agent: "agy".into(), session_id: "s1".into() }]
+            super::actions("agy", &stop)[0],
+            HookAction::FinishPrompts { agent: "agy".into(), session_id: "s1".into() }
         );
+    }
+
+    #[test]
+    fn pre_tool_use_opens_a_call_and_post_closes_it() {
+        let pre = payload(json!({
+            "session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": "Bash",
+            "tool_use_id": "toolu_1", "tool_input": {"command": "cargo test --all"}
+        }));
+        assert_eq!(
+            actions(AGENT, &pre),
+            [HookAction::CallStarted {
+                agent: AGENT.into(),
+                session_id: "s1".into(),
+                call_id: "toolu_1".into(),
+                summary: "Bash: cargo test --all".into(),
+            }]
+        );
+        let post = payload(json!({
+            "session_id": "s1", "hook_event_name": "PostToolUse", "tool_name": "Bash",
+            "tool_use_id": "toolu_1", "tool_input": {"command": "cargo test --all"}
+        }));
+        let post = actions(AGENT, &post);
+        assert!(matches!(&post[0], HookAction::CallEnded { call_id, background: false, .. } if call_id == "toolu_1"));
+        assert!(matches!(&post[1], HookAction::Activity { .. }));
+    }
+
+    #[test]
+    fn a_background_call_stays_open() {
+        let post = payload(json!({
+            "session_id": "s1", "hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_use_id": "toolu_1",
+            "tool_input": {"command": "cargo test", "run_in_background": true}
+        }));
+        assert!(matches!(&actions(AGENT, &post)[0], HookAction::CallEnded { background: true, .. }));
+    }
+
+    #[test]
+    fn calls_without_an_id_are_not_tracked() {
+        let pre = payload(json!({"session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": "Bash"}));
+        assert_eq!(actions(AGENT, &pre), []);
+        let post = payload(json!({"session_id": "s1", "hook_event_name": "PostToolUse", "tool_name": "Bash"}));
+        assert!(matches!(actions(AGENT, &post).as_slice(), [HookAction::Activity { .. }]));
+    }
+
+    #[test]
+    fn a_failed_call_closes_and_is_logged() {
+        let failed = payload(json!({
+            "session_id": "s1", "hook_event_name": "PostToolUseFailure", "tool_name": "Bash",
+            "tool_use_id": "toolu_1", "tool_input": {"command": "cargo test"}
+        }));
+        let out = actions(AGENT, &failed);
+        assert!(matches!(&out[0], HookAction::CallEnded { background: false, .. }));
+        assert!(matches!(&out[1], HookAction::Activity { message, .. } if message == "Bash: cargo test (failed)"));
+    }
+
+    #[test]
+    fn session_end_closes_background_calls() {
+        let end = payload(json!({"hook_event_name": "SessionEnd", "session_id": "s1"}));
+        assert!(matches!(&actions(AGENT, &end)[1], HookAction::CloseCalls { include_background: true, .. }));
     }
 }

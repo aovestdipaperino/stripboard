@@ -39,6 +39,16 @@ CREATE TABLE IF NOT EXISTS events (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS events_task ON events(task_id, id);
+CREATE TABLE IF NOT EXISTS tool_calls (
+    agent      TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    call_id    TEXT NOT NULL,
+    summary    TEXT NOT NULL,
+    background INTEGER NOT NULL DEFAULT 0,
+    started_at TEXT NOT NULL,
+    ended_at   TEXT,
+    PRIMARY KEY (agent, session_id, call_id)
+);
 ";
 
 const TASK_COLUMNS: &str =
@@ -265,6 +275,62 @@ impl Store {
             .optional()?)
     }
 
+    /// Records that a tool call started.
+    ///
+    /// Hooks run asynchronously, so a fast call's `PostToolUse` can arrive
+    /// before its `PreToolUse`; a call already on record is left as it is.
+    ///
+    /// # Errors
+    /// Fails on database errors.
+    pub fn call_started(&self, agent: &str, session_id: &str, call_id: &str, summary: &str) -> Result<()> {
+        self.conn().execute(
+            "INSERT OR IGNORE INTO tool_calls (agent, session_id, call_id, summary, started_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![agent, session_id, call_id, summary, Utc::now()],
+        )?;
+        Ok(())
+    }
+
+    /// Records that a tool call returned.
+    ///
+    /// A `background` call left work running, so it stays open. A call never
+    /// seen starting is recorded anyway, so a late `PreToolUse` cannot reopen it.
+    ///
+    /// # Errors
+    /// Fails on database errors.
+    pub fn call_ended(
+        &self,
+        agent: &str,
+        session_id: &str,
+        call_id: &str,
+        summary: &str,
+        background: bool,
+    ) -> Result<()> {
+        let now = Utc::now();
+        let ended = (!background).then_some(now);
+        self.conn().execute(
+            "INSERT INTO tool_calls (agent, session_id, call_id, summary, background, started_at, ended_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT (agent, session_id, call_id)
+             DO UPDATE SET background = excluded.background, ended_at = excluded.ended_at",
+            params![agent, session_id, call_id, summary, background, now, ended],
+        )?;
+        Ok(())
+    }
+
+    /// Closes a session's open calls, background ones too when `include_background`.
+    /// Returns how many were closed.
+    ///
+    /// # Errors
+    /// Fails on database errors.
+    pub fn close_calls(&self, agent: &str, session_id: &str, include_background: bool) -> Result<usize> {
+        Ok(self.conn().execute(
+            "UPDATE tool_calls SET ended_at = ?4
+             WHERE agent = ?1 AND session_id = ?2 AND ended_at IS NULL AND (?3 OR background = 0)",
+            params![agent, session_id, include_background, Utc::now()],
+        )?)
+    }
+
     /// Releases hook cards whose session has been silent for `stale_after`.
     ///
     /// Only in-progress cards written by a hook (keyed `{agent}:{session}:...`)
@@ -275,21 +341,36 @@ impl Store {
     /// column, since their work may be unfinished. Each release leaves a note
     /// on the card's timeline. Returns the number of cards released.
     ///
+    /// A session inside a tool call is busy, not silent: a long command sends
+    /// nothing until it returns. Its cards are kept while the call has been
+    /// open for less than `max_call`, which bounds how long a session killed
+    /// mid-call can hold them. A zero `max_call` turns this off. Records of
+    /// closed calls and of calls past `max_call` are swept here too.
+    ///
     /// # Errors
-    /// Fails on database errors, or if `stale_after` is too large to subtract from `now`.
-    pub fn release_stale(&self, stale_after: Duration, now: DateTime<Utc>) -> Result<usize> {
-        let cutoff = chrono::Duration::from_std(stale_after)
-            .ok()
-            .and_then(|d| now.checked_sub_signed(d))
-            .context("stale-after duration out of range")?;
+    /// Fails on database errors, or if a duration is too large to subtract from `now`.
+    pub fn release_stale(&self, stale_after: Duration, max_call: Duration, now: DateTime<Utc>) -> Result<usize> {
+        let before = |d: Duration| {
+            chrono::Duration::from_std(d).ok().and_then(|d| now.checked_sub_signed(d)).context("duration out of range")
+        };
+        let cutoff = before(stale_after)?;
+        let call_cutoff = before(max_call)?;
         let candidates = {
             let conn = self.conn();
+            conn.execute(
+                "DELETE FROM tool_calls WHERE ended_at < ?1 OR (ended_at IS NULL AND started_at < ?2)",
+                params![cutoff, call_cutoff],
+            )?;
             let mut stmt = conn.prepare(&format!(
                 "SELECT {TASK_COLUMNS} FROM tasks
                  WHERE status = ?1 AND session_id IS NOT NULL AND agent IS NOT NULL
-                   AND external_key IS NOT NULL AND updated_at < ?2"
+                   AND external_key IS NOT NULL AND updated_at < ?2
+                   AND NOT EXISTS (
+                       SELECT 1 FROM tool_calls c
+                       WHERE c.agent = tasks.agent AND c.session_id = tasks.session_id
+                         AND c.ended_at IS NULL AND c.started_at >= ?3)"
             ))?;
-            stmt.query_map(params![Status::InProgress.as_str(), cutoff], task_from_row)?
+            stmt.query_map(params![Status::InProgress.as_str(), cutoff, call_cutoff], task_from_row)?
                 .collect::<rusqlite::Result<Vec<_>>>()?
         };
         let minutes = stale_after.as_secs() / 60;
@@ -474,10 +555,10 @@ mod tests {
         let stale_after = Duration::from_mins(30);
 
         // Nothing is stale yet.
-        assert_eq!(store.release_stale(stale_after, Utc::now()).unwrap(), 0);
+        assert_eq!(store.release_stale(stale_after, MAX_CALL, Utc::now()).unwrap(), 0);
 
         let later = Utc::now() + chrono::Duration::minutes(31);
-        assert_eq!(store.release_stale(stale_after, later).unwrap(), 2);
+        assert_eq!(store.release_stale(stale_after, MAX_CALL, later).unwrap(), 2);
         let status = |id| store.detail(id).unwrap().unwrap().task.status;
         assert_eq!(status(prompt), Status::Done);
         assert_eq!(status(todo), Status::Todo);
@@ -488,6 +569,85 @@ mod tests {
         assert!(events.iter().any(|e| e.kind == "note" && e.message.contains("watchdog")));
 
         // A second sweep finds nothing left to release.
-        assert_eq!(store.release_stale(stale_after, later).unwrap(), 0);
+        assert_eq!(store.release_stale(stale_after, MAX_CALL, later).unwrap(), 0);
+    }
+
+    const MAX_CALL: Duration = Duration::from_mins(120);
+    const STALE: Duration = Duration::from_mins(30);
+
+    fn in_progress_prompt(store: &Store) -> TaskId {
+        store.upsert(&session_card("prompt:run the tests", Status::InProgress)).unwrap().task.id
+    }
+
+    fn minutes_from_now(minutes: i64) -> DateTime<Utc> {
+        Utc::now() + chrono::Duration::minutes(minutes)
+    }
+
+    #[test]
+    fn an_open_call_keeps_a_silent_session() {
+        let store = Store::open_in_memory().unwrap();
+        let card = in_progress_prompt(&store);
+        store.call_started("claude-code", "s1", "toolu_1", "Bash: cargo test").unwrap();
+
+        // Forty minutes into one long command: busy, not dead.
+        assert_eq!(store.release_stale(STALE, MAX_CALL, minutes_from_now(40)).unwrap(), 0);
+        assert_eq!(store.detail(card).unwrap().unwrap().task.status, Status::InProgress);
+
+        // Once the call returns, silence counts again.
+        store.call_ended("claude-code", "s1", "toolu_1", "Bash: cargo test", false).unwrap();
+        assert_eq!(store.release_stale(STALE, MAX_CALL, minutes_from_now(40)).unwrap(), 1);
+    }
+
+    #[test]
+    fn a_call_past_the_limit_no_longer_protects() {
+        let store = Store::open_in_memory().unwrap();
+        in_progress_prompt(&store);
+        store.call_started("claude-code", "s1", "toolu_1", "Bash: sleep").unwrap();
+        assert_eq!(store.release_stale(STALE, MAX_CALL, minutes_from_now(121)).unwrap(), 1);
+        // The expired record was swept.
+        assert_eq!(store.close_calls("claude-code", "s1", true).unwrap(), 0);
+    }
+
+    #[test]
+    fn a_zero_limit_turns_the_protection_off() {
+        let store = Store::open_in_memory().unwrap();
+        in_progress_prompt(&store);
+        store.call_started("claude-code", "s1", "toolu_1", "Bash: sleep").unwrap();
+        assert_eq!(store.release_stale(STALE, Duration::ZERO, minutes_from_now(40)).unwrap(), 1);
+    }
+
+    #[test]
+    fn a_late_pre_tool_use_does_not_reopen_a_call() {
+        let store = Store::open_in_memory().unwrap();
+        in_progress_prompt(&store);
+        store.call_ended("claude-code", "s1", "toolu_1", "Read: a.rs", false).unwrap();
+        store.call_started("claude-code", "s1", "toolu_1", "Read: a.rs").unwrap();
+        assert_eq!(store.release_stale(STALE, MAX_CALL, minutes_from_now(40)).unwrap(), 1);
+    }
+
+    #[test]
+    fn a_background_call_outlives_stop_but_not_session_end() {
+        let store = Store::open_in_memory().unwrap();
+        let card = store.upsert(&session_card("todo:run the suite", Status::InProgress)).unwrap().task.id;
+        store.call_started("claude-code", "s1", "toolu_1", "Bash: cargo test").unwrap();
+        store.call_ended("claude-code", "s1", "toolu_1", "Bash: cargo test", true).unwrap();
+        store.call_started("claude-code", "s1", "toolu_2", "Read: a.rs").unwrap();
+
+        // Stop closes the foreground call only; the job keeps the session busy.
+        assert_eq!(store.close_calls("claude-code", "s1", false).unwrap(), 1);
+        assert_eq!(store.release_stale(STALE, MAX_CALL, minutes_from_now(40)).unwrap(), 0);
+
+        assert_eq!(store.close_calls("claude-code", "s1", true).unwrap(), 1);
+        assert_eq!(store.release_stale(STALE, MAX_CALL, minutes_from_now(40)).unwrap(), 1);
+        assert_eq!(store.detail(card).unwrap().unwrap().task.status, Status::Todo);
+    }
+
+    #[test]
+    fn calls_are_scoped_to_agent_and_session() {
+        let store = Store::open_in_memory().unwrap();
+        in_progress_prompt(&store);
+        store.call_started("plank", "s1", "toolu_1", "bash: make").unwrap();
+        store.call_started("claude-code", "s2", "toolu_1", "Bash: make").unwrap();
+        assert_eq!(store.release_stale(STALE, MAX_CALL, minutes_from_now(40)).unwrap(), 1);
     }
 }
